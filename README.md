@@ -1,6 +1,6 @@
 # Конструктор програми харчування — нотатки
 
-**Продакшн:** GitHub Pages — репозиторій `igsamchenko-cmyk/konstruktor-harchuvannya`, сайт `https://igsamchenko-cmyk.github.io/konstruktor-harchuvannya/`.
+**Продакшн:** GitHub Pages — репозиторій `igorsamcenko/konstruktor-harchuvannya`, сайт `https://igorsamcenko.github.io/konstruktor-harchuvannya/`.
 **Файли:** `index.html`, `styles.css`, `food-data.js`, `app.js`, `manifest.webmanifest`, `sw.js`, `icon-192.png`, `icon-512.png`, `balanced-plate-banner-wide.jpg`, `training-constructor-preview.jpg`, `training-exercise-preview.webp`, `i18n-*.js` (офлайн PWA і повний UA/EN).
 **Поточний офлайн-кеш у `sw.js`:** `nutri-konstruktor-v54` (версії локальних стилів і скриптів синхронізовані між `index.html` і `sw.js`). Повна історія змін ведеться у [CHANGELOG.md](CHANGELOG.md).
 
