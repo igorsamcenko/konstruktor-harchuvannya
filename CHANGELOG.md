@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## v55 | 15 грудня 2026
+
+- Перевірка семи днів перед передачею, ручні порції, скасування останньої зміни меню й окремий перегляд для тренера.
+- Щоденне меню, заміни з різницею у ккал і білку, збереження відмічених порцій та звіт за сім днів.
+- Урахування інгредієнтів 31 страви, 260 позицій у каталозі, сумарні порції вечері й обіду, запаси вдома.
+- Клієнтське посилання v6 з фіксованими порціями. Старі формати читаються. Перед заміною локальної копії можна створити резервну.
+- Перевірки конфліктів цілей, свіжості даних і повторних корекцій. Регресійні тести та перевірка доступності після розгортання.
+
+## Попередні зміни
 
 - Renamed `#btnAutoFit` to **«Вирівняти БЖВ дня»** (`Balance day macros`) with clearer status messaging, fixed `#autoFitMsg` banner visibility (`display: block` when populated), prevented oils in breakfast/snacks and boiled potatoes in breakfast inside `simpleFitCandidates()`, prioritized in-place gram adjustments before staple swaps in `fitSimpleDay()`, and bumped offline cache to `v54`.
 

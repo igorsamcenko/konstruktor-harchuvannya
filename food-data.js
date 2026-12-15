@@ -338,3 +338,73 @@ function qualityNutrients(p){
 function qualityLimits(t){
   return {na:2000, sf:t.kcal*0.10/9, sug:t.kcal*0.10/4};
 }
+
+/* USDA FoodData Central, 2026-12-15. Dry textured soy must be rehydrated. */
+PRODUCTS.push(
+  {i:'vp13',c:'protein',n:'Тофу твердий',k:144,p:17.3,f:8.72,cb:2.78,fb:2.3,vegan:1,veganOnly:1,roles:['snackProtein'],gb:[50,230],source:'FDC 172475',excludes:['soy']},
+  {i:'vp14',c:'protein',n:'Текстурат із сої',k:327,p:51.5,f:1.2,cb:33.9,fb:17.5,dry:1,vegan:1,veganOnly:1,gb:[20,85],source:'FDC 1100465',excludes:['soy']}
+);
+// A chocolate bar is packaging, not a serving constraint.
+for(const p of PRODUCTS) if(p.un==='плитка'){ delete p.iw; delete p.u; delete p.un; }
+
+// Approximate grocery weights per cooked yield. Values missing from the original
+// recipe use typical kitchen quantities. Keep raw, dry and cooked IDs distinct.
+const KITCHEN = {
+  flour:['Борошно пшеничне','Wheat flour','gluten'], sugar:['Цукор','Sugar'],
+  potato:['Картопля сира','Raw potatoes'], carrot:['Морква варена','Cooked carrot'],
+  noodle:['Локшина яєчна','Egg noodles','gluten','egg'], buck:['Гречка варена','Cooked buckwheat'],
+  rice:['Рис варений','Cooked rice'], tomato:['Томати у власному соку','Canned tomatoes'],
+  vinegar:['Оцет','Vinegar'], sweetener:['Підсолоджувач','Sweetener']
+};
+const BATCH_RECIPES = [
+ [3500,{p03:300,potato:400,v03:400,v37:250,v34:50,v08:120,v20:100,vinegar:5}],
+ [3000,{potato:400,v03:400,v37:250,v34:50,v08:120,v20:100,f02:28,vinegar:5}],
+ [1200,{flour:300,p18:55,c11:700,v20:100,f02:10}],
+ [1000,{flour:300,p18:110,p20:500}],
+ [1100,{flour:300,p18:55,r20:600,sugar:40}],
+ [900,{potato:1000,v20:100,p18:55,flour:30,f02:28}],
+ [1800,{v03:900,p33:500,c02:150,v08:100,v20:100,v34:40}],
+ [700,{p20:500,p18:110,flour:45,sweetener:3}],
+ [700,{p33:400,buck:150,v20:100,p18:55}],
+ [600,{p01:500,v20:80,c04:50,p18:55}],
+ [1400,{c02:300,p01:400,v08:150,v20:100,f02:28}],
+ [1500,{p03:500,potato:700,v08:150,v20:100}],
+ [1200,{v06:250,v14:250,v07:250,v02:250,v20:200,v08:200,f02:28}],
+ [800,{p18:110,d05:500,flour:200,f02:14}],
+ [800,{p20:600,p18:110,c23:60,sweetener:3}],
+ [1200,{v09:250,c11:250,carrot:250,v17:200,v27:150,f02:28}],
+ [3000,{p09:400,potato:300,v08:100,v20:80}],
+ [3000,{p01:400,noodle:80,v08:100,v20:80}],
+ [300,{p18:165,d05:50,v02:80,v07:60,v23:5,f02:5}],
+ [420,{p18:165,v02:250,v07:90,v20:60,v22:5,f02:5}],
+ [200,{c04:50,p18:110,d05:50}],
+ [550,{p20:400,p18:55,flour:90}],
+ [1100,{c10:200,p01:350,tomato:300,f01:14,v22:5}],
+ [1100,{c01:200,p03:350,v08:100,v20:100,v34:30,f02:14}],
+ [1100,{v03:700,p01:350,v08:100,v20:100,v34:30,f02:14}],
+ [850,{p01:500,rice:80,p18:55,v20:80,v02:180,v08:100}],
+ [850,{p09:500,v06:150,v08:80,v02:120,v20:80,f01:14}],
+ [600,{p09:500,c04:50,p18:55,v20:80}],
+ [1400,{v06:500,potato:200,v08:100,v20:100,f02:14}],
+ [750,{v02:220,v01:180,v07:120,v20:55,f29:100,f14:50,f01:21}],
+ [450,{p15:150,p18:110,v01:80,v02:75,v10:30,f01:14}]
+];
+const FOOD_FAMILIES = [
+ ['p18','p19','noodle'],['c11','c31','potato'],['v09','v37'],['v08','carrot'],
+ ['c01','buck'],['c02','c03','c29','rice'],['v02','v39','v34','tomato'],
+ ['p20','p21','p39','d06'],['d05','d15','d18'],['c10','c30','noodle'],
+ ['vp07','c17'],['vp08','vp11','c18'],['vp09','c19'],['vp10','c24'],
+ ['f08','f21'],['f03','f27'],['p03','p33']
+];
+const FOOD_ALIASES=new Map(FOOD_FAMILIES.flatMap(group=>group.map(id=>[id,group])));
+for(const p of PRODUCTS){
+  if(['p18','p19','f22'].includes(p.i)) p.excludes=[...p.excludes||[],'egg'];
+  if(['f04','f05','f06','f07','f08','f21','s25','s37','s44','s46'].includes(p.i))
+    p.excludes=[...p.excludes||[],'nuts'];
+}
+for(const [index,[yieldG,parts]] of BATCH_RECIPES.entries()){
+  const dish=PRODUCTS.find(p=>p.i==='m'+String(index+1).padStart(2,'0'));
+  dish.recipe={yieldG,parts};
+  const tags=Object.keys(parts).flatMap(id=>PRODUCTS.find(p=>p.i===id)?.excludes||KITCHEN[id]?.slice(2)||[]);
+  dish.excludes=[...new Set([...(dish.excludes||[]),...tags])];
+}

@@ -109,6 +109,32 @@ Object.assign(E,{
   'Норми, меню на тиждень і список покупок. Продукти в межах одного рядка рівноцінні — можна міняти місцями, зберігаючи вказану порцію.':'Targets, weekly menu and shopping list. Foods in the same row are interchangeable — swap them while keeping the listed portion.',
   "з'їдено":'eaten'
 });
+Object.assign(E,{
+  'Сьогодні':'Today','Покупки':'Shopping','Прогрес':'Progress','Перегляд клієнта':'Client preview',
+  'До редактора':'Back to editor','Зберегти на пристрої':'Save on device','Скласти для себе':'Plan for myself',
+  'Продукти, яких уникаю':'Foods to avoid','Без яєць':'No eggs','Без сої':'No soy',
+  'Без горіхів та арахісу':'No tree nuts or peanuts',
+  'Обережний добір без власних продуктів, солодощів і частини сумішей':'Use a narrower selection without custom items, sweets and some blends',
+  'Враховуємо відомі складники рецептів. За алергії завжди перевіряйте етикетку, склад та можливі сліди. Фільтри не гарантують відсутності алергенів.':'Known recipe ingredients are checked. For allergies, verify the label, ingredients and possible traces. Filters cannot guarantee the absence of allergens.',
+  'Десерт окремо від основних прийомів':'Separate dessert',
+  'Прості бюджетні продукти':'Budget staples','Менше готування':'Less cooking',
+  'Обід без підігріву':'Lunch without reheating','Дозволити гороховий протеїн':'Allow pea protein powder',
+  'Ці побажання враховуються при генерації. Виключення мають пріоритет.':'Preferences guide selection. Exclusions take priority.',
+  'Як редагувати меню':'How to edit meals',
+  'Зірочка додає продукт до улюблених. Ручна вага фіксує порцію під час вирівнювання. Кнопка ↺ повертає автоматичну порцію. Після заміни перевірте підсумок дня.':'Star favorite foods. Enter a weight to lock it when balancing. Use ↺ to reset a portion. Check daily totals after a swap.',
+  '↶ Скасувати':'↶ Undo','Перевірити тиждень':'Review week','Відкрити мій день':'Open my day',
+  'Дії з меню':'Menu actions','Передати клієнту':'Share with client',
+  'Розкласти домашні страви на інгредієнти':'Show ingredients for homemade dishes',
+  'Кількості для рецептів орієнтовні. Позначте, що вже є вдома. Ці позиції не потраплять до скопійованого списку.':'Recipe amounts are approximate. Check items already at home to omit them from the copied list.',
+  'Звіт тренеру за 7 днів':'7-day coach report','Скопіювати звіт':'Copy report','Звіт тренеру':'Coach report',
+  'Тофу твердий':'Firm tofu','Текстурат із сої':'Textured soy protein',
+  'Поправка +8% до оцінки обміну є припущенням застосунку. Вказана вручну підтримка має пріоритет.':'The +8% adjustment is an app assumption. Your manually entered maintenance takes priority.',
+  'Індивідуальний розрахунок калорійності та БЖВ і побудова тижневого меню з гнучкими замінами. Виберіть продукт зі списку, і грами перерахуються автоматично.':'Set calorie and macro targets and build a weekly plan. Select a food to recalculate portions.',
+  'Норми, меню на тиждень і список покупок. Якщо доступна заміна продукту, застосунок покаже її порцію.':'Your targets, weekly meals and groceries. Each available swap includes its portion.',
+  'Вносьте вагу 3–7 разів на тиждень в однакових умовах, бажано зранку після туалету. Застосунок згладить добові коливання. Для збереження після закриття вкладки увімкніть локальну копію.':'Record your weight 3–7 times a week under consistent conditions. Enable local saving to keep entries after closing this tab.',
+  'Смаколики — це запланований десерт у межах денної норми: частка калорій виділяється на солодке/улюблене, а основні прийоми пропорційно зменшуються. За 0% десерт вимкнено.':'Dessert uses part of the daily budget and reduces other meals proportionally. Set 0% to disable.',
+  'Програму відкрито з посилання без перезапису локального профілю. Щоб зберегти її на цьому пристрої, натисніть відповідну кнопку нижче.':'The linked plan has not overwritten your local copy. Use Save on device to keep it.'
+});
 function core(value){
   const key=String(value).replace(/\s+/g,' ').trim();
   if(!key)return key;

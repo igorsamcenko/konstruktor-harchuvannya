@@ -61,6 +61,8 @@ async function main(){
     });
     await client.goto(link);
     await client.locator('body[data-mode="client"]').waitFor();
+    assert(await client.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await client.locator('#dayTabs button').first().click();
     const snackRow = client.locator('#mealsWrap .meal').nth(1).locator('.comp').first();
     assert.match(await snackRow.innerText(),/Куряче філе/);
     const excludedFish = ['p09','p10','p11','p12','p13','p14','p15','p23','p24','p29','p38','m17'];
@@ -71,11 +73,16 @@ async function main(){
       assert(!options.some(id=>excludedFish.includes(id)),`fish in suggested swaps for day ${day+1}`);
     }
     await client.locator('#dayTabs button').first().click();
+    const breakfast=client.locator('#mealsWrap .meal').first();
+    await breakfast.locator('.ckEat').check();
+    const portions=await breakfast.locator('.gstat').allTextContents();
     await snackRow.locator('summary').click();
     const swap = snackRow.locator('.swap-option').first();
     const replacement = await swap.locator('span').first().textContent();
     const portion = (await swap.locator('span').last().textContent()).match(/\d+/)[0];
     await swap.click();
+    assert.deepEqual(await breakfast.locator('.gstat').allTextContents(),portions);
+    if(await client.locator('#ingredients').isChecked())await client.locator('#ingredients').uncheck();
     assert((await snackRow.locator('.pname').innerText()).includes(replacement));
     assert((await snackRow.locator('.gstat').innerText()).startsWith(portion+' '));
     assert((await client.locator('#shopList').textContent()).includes(replacement));

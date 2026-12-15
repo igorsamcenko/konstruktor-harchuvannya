@@ -975,3 +975,59 @@
       page-break-inside:avoid}
     #printView .foot b{color:#0b0b0b}
   }
+
+/* v55 • Daily navigation and coach review */
+@media screen{
+  [hidden]{display:none!important}
+  #clientNav{display:none}
+  body[data-mode="client"] #clientNav{display:flex;position:sticky;top:6px;z-index:18;background:var(--surface);box-shadow:0 3px 16px var(--shadow);padding:5px;border:1px solid var(--hairline);border-radius:18px;margin-bottom:12px}
+  #clientNav a{flex:1;color:var(--ink-2);display:grid;place-content:center;text-decoration:none;min-height:42px;font-size:14px;font-weight:650;border-radius:13px}
+  #clientNav a[aria-current]{background:var(--accent-soft);color:var(--accent-dark)}
+  #clientNav a:focus-visible,#clientNav a:hover{outline:2px solid var(--accent)}
+  #step3,#step4,#step5{scroll-margin-top:75px}
+  body[data-personal="true"] :is(.coach-tool,#btnNewClient,#previewPlan,#btnShare,#btnShareClient,#sendReviewed,#professionalSettings){display:none!important}
+  .nv-bar,.nv-prefs,.nv-check,.nv-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
+  .nv-prefs label,.nv-check{display:flex;align-items:center;gap:7px;font-size:14px;cursor:pointer}
+  .nv-prefs label{background:var(--field);padding:9px 12px;border:1px solid var(--hairline);border-radius:12px}
+  .nv-prefs input,.nv-check input,.pantry{width:18px;height:18px;accent-color:var(--accent);flex-shrink:0}
+  #saveStatus{color:var(--ink-2);font-size:13px;flex:1 1 155px}
+  #dailyBrief:not(:empty),#weekReview,.nv-fold{padding:14px 16px;background:var(--field);border-radius:14px;border:1px solid var(--hairline);margin:12px 0}
+  .nv-fold summary,.nv-actions summary{font-weight:650;cursor:pointer;color:var(--accent-dark)}
+  .nv-actions[open]{display:flex;gap:8px;flex-wrap:wrap}
+  .nv-actions[open] .btn{margin:4px 0}
+  .nv-fold textarea{display:block;width:100%;margin:12px 0;background:var(--surface);border:1px solid var(--hairline);color:var(--ink);font:inherit;padding:12px;border-radius:12px}
+  #weekReview button[data-review]{width:100%;text-align:left;display:grid;grid-template-columns:34px 1.2fr 1fr 1fr 1fr 1.6fr;align-items:center;gap:6px;border:none;background:transparent;color:var(--ink);font:inherit;font-size:14px;cursor:pointer;border-top:1px solid var(--hairline);padding:11px 2px}
+  #weekReview button:hover{background:var(--accent-soft)}
+  #weekReview .good{color:var(--good-text)}
+  #weekReview .warn{color:var(--warn-text)}
+  #weekReview .bad{color:var(--critical)}
+  #dailyBrief b{display:block;color:var(--accent-dark);font-size:18px;margin-bottom:5px}
+  body[data-mode="client"] :is(#step2,.step-tag,#appLead,.dev-badge,#step3>h2,.training-promo,.cta,.macro-scene){display:none!important}
+  body[data-mode="client"] .meal.consumed .comp,body[data-mode="client"] .meal.consumed .meal-tip,body[data-mode="client"] .meal.consumed .rcnote{display:none}
+  body[data-mode="client"] .meal.upcoming{border:2px solid var(--accent)}
+  body[data-mode="client"] .meal.upcoming .meal-head{background:var(--accent-soft)}
+  body[data-mode="client"] .meal .eaten{min-height:38px;display:flex;align-items:center}
+  body[data-mode="client"] #daySummary .macros{display:none}
+  body[data-mode="client"] #daySummary .top{flex-wrap:wrap}
+  body[data-mode="client"] .nv-tools:has(#undoPlan:disabled){display:none}
+  .nv-batch{padding:12px;font-size:14px;line-height:1.55;color:var(--ink-2)}
+  .nv-batch summary,.rcnote summary{cursor:pointer;font-weight:650}
+  .nv-star{display:inline-block;border:0;padding:5px;background:transparent;color:var(--kitchen-dark);cursor:pointer;font-size:20px}
+  .shop label:has(:checked){text-decoration:line-through;color:var(--muted)}
+  .shop label{display:flex;gap:7px;align-items:center}
+  .shop label input{margin:0}
+  .inpG[aria-pressed="true"],.comp.custom .inpG{border-color:var(--accent)}
+  #dayTabs{max-width:100%}
+  @media(max-width:560px){
+    #weekReview button[data-review]{grid-template-columns:26px 1.5fr 1fr 1fr 1fr;font-size:13px}
+    #weekReview button[data-review] span:last-child{grid-column:2/-1}
+    .nv-tools .btn,.nv-actions .btn{font-size:13px}
+    .nv-prefs label{width:100%}
+    body[data-mode="client"] .card{padding:14px 10px}
+    body[data-mode="client"] header.app{padding-bottom:0}
+    #clientNav a{font-size:13px}
+    .swap-option{flex-wrap:wrap;overflow-wrap:anywhere;gap:4px 8px}
+    .swap-option span:last-child{white-space:normal}
+    .comp .inpG{font-size:16px}
+  }
+}

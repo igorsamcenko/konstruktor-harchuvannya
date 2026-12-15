@@ -19,9 +19,9 @@ const progressEnd = app.indexOf('/* ============ ВИКЛЮЧЕННЯ: РЕНД�
 assert(progressStart>0&&progressEnd>progressStart,'progress render source is discoverable');
 const progressRender = app.slice(progressStart,progressEnd);
 const ids = [...documentHtml.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
-assert(documentHtml.includes('<link rel="stylesheet" href="./styles.css?v=54">') &&
-  documentHtml.includes('<script src="./food-data.js?v=54"></script>') &&
-  documentHtml.includes('<script src="./app.js?v=54"></script>') &&
+assert(documentHtml.includes('<link rel="stylesheet" href="./styles.css?v=55">') &&
+  documentHtml.includes('<script src="./food-data.js?v=55"></script>') &&
+  documentHtml.includes('<script src="./app.js?v=55"></script>') &&
   !/<script>/.test(documentHtml),
   'application CSS and JavaScript are externalized');
 assert(documentHtml.includes('Content-Security-Policy') && documentHtml.includes("script-src 'self'") &&
@@ -339,7 +339,7 @@ const unavailableIds = new Set([
   'p22','vp01','vp02','vp03','vp04','vp05','vp06','c06','c12','d07','d11','d12','f10','f12','f15','f16','f17','f18','f20',
   'v15','v25','v26','v29','v30','v31','v32','r24','r25','r26','r27','r28','r29','s14','s33','s34'
 ]);
-const unavailableNames = /Кролик|Креветки|Кальмар|Товстолобик|^Сом$|Горбуша|Ковбаса|Сосиски|Тушонка|перепелині|Тофу|Темпе|Сейтан|Едамаме|соєв|Кіноа|Батат|Айран|Простокваша|козяче|чіа|Авокадо|Сало|Смалець|Олія лляна|Олія гарбузова|Кунжут|Спаржа|Редька|Патисон|Гриби білі|Лисички|Опеньки|мариновані|Аґрус|Ожина|Журавлина|Обліпиха|Калина|Айва|Інжир|Сушені банани|Пахлава|Макарон(?!и)/i;
+const unavailableNames = /Кролик|Креветки|Кальмар|Товстолобик|^Сом$|Горбуша|Ковбаса|Сосиски|Тушонка|перепелині|Темпе|Сейтан|Едамаме|соєв|Кіноа|Батат|Айран|Простокваша|козяче|чіа|Авокадо|Сало|Смалець|Олія лляна|Олія гарбузова|Кунжут|Спаржа|Редька|Патисон|Гриби білі|Лисички|Опеньки|мариновані|Аґрус|Ожина|Журавлина|Обліпиха|Калина|Айва|Інжир|Сушені банани|Пахлава|Макарон(?!и)/i;
 assert(!a.PRODUCTS.some(p => unavailableIds.has(p.i) || unavailableNames.test(p.n)),
   'hard-to-buy exotic products are removed from the visible food database');
 assert(!a.selectList('protein').some(p => unavailableIds.has(p.i) || unavailableNames.test(p.n)),
@@ -447,7 +447,7 @@ const weightSeries=(rate,weeks=4)=>{
   const noise=[0,0.08,-0.06,0.04,-0.03,0.02,-0.04,0.05,-0.02,0];
   const out=[];
   for(let d=0,i=0;d<=weeks*7;d+=3,i++){
-    const iso=new Date(Date.UTC(2026,0,1)+d*86400000).toISOString().slice(0,10);
+    const iso=new Date(Date.now()+(d-weeks*7)*86400000).toISOString().slice(0,10);
     out.push({d:iso,w:85+rate*d/7+noise[i%noise.length],waist:92-rate*d/14});
   }
   return out;

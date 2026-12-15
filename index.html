@@ -3,24 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="description" content="Індивідуальний розрахунок калорійності та БЖВ і побудова тижневого меню з рівноцінних продуктів.">
+<meta name="description" content="Індивідуальний розрахунок калорійності та БЖВ і побудова тижневого меню з гнучкими замінами.">
 <meta name="theme-color" content="#1f6f73">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self' mailto:">
 <link rel="canonical" href="https://igorsamcenko.github.io/konstruktor-harchuvannya/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Конструктор програми харчування">
-<meta property="og:description" content="Індивідуальний розрахунок калорійності та БЖВ і побудова тижневого меню з рівноцінних продуктів.">
+<meta property="og:description" content="Індивідуальний розрахунок калорійності та БЖВ і побудова тижневого меню з гнучкими замінами.">
 <meta property="og:url" content="https://igorsamcenko.github.io/konstruktor-harchuvannya/">
 <meta property="og:image" content="https://igorsamcenko.github.io/konstruktor-harchuvannya/icon-512.png">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Конструктор програми харчування">
-<meta name="twitter:description" content="Індивідуальний розрахунок калорійності та БЖВ і побудова тижневого меню з рівноцінних продуктів.">
+<meta name="twitter:description" content="Індивідуальний розрахунок калорійності та БЖВ і побудова тижневого меню з гнучкими замінами.">
 <meta name="twitter:image" content="https://igorsamcenko.github.io/konstruktor-harchuvannya/icon-512.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <title>Конструктор програми харчування</title>
-<link rel="stylesheet" href="./styles.css?v=54">
+<link rel="stylesheet" href="./styles.css?v=55">
 </head>
 <body>
 <header class="app">
@@ -32,10 +32,20 @@
     <button class="theme-btn" id="btnTheme" title="Світла / темна тема" aria-label="Перемкнути тему">🌙</button>
   </div>
   <h1 id="appTitle">Конструктор програми харчування</h1>
-  <p id="appLead">Індивідуальний розрахунок калорійності та БЖВ і побудова тижневого меню з рівноцінних
-     продуктів — обирайте будь-який продукт зі списку, грами перерахуються автоматично.</p>
+  <p id="appLead">Індивідуальний розрахунок калорійності та БЖВ і побудова тижневого меню з гнучкими замінами — обирайте будь-який продукт зі списку, грами перерахуються автоматично.</p>
 </header>
 <main>
+  <nav id="clientNav" aria-label="Меню">
+    <a href="#step3" id="todayLink" aria-current="location">Сьогодні</a><a href="#step4">Покупки</a><a href="#step5">Прогрес</a>
+  </nav>
+  <div id="planBar" class="nv-bar">
+    <span id="saveStatus" role="status"></span>
+    <button class="btn" id="quickSave">Зберегти на пристрої</button>
+    <button class="btn pro-only" id="selfPlan">Скласти для себе</button>
+    <button class="btn pro-only" id="previewPlan">Перегляд клієнта</button>
+    <button class="btn" id="leavePreview" hidden>До редактора</button>
+  </div>
+  <div class="notice" id="storageStatus" role="status" aria-live="polite" style="display:none"></div>
 
 <!-- ======== КРОК 1 ======== -->
 <section class="card" id="step1">
@@ -43,7 +53,7 @@
   <h2 style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">Анкета
     <button class="btn pro-only" id="btnNewClient" style="font-size:13px" title="Очистити всі дані й почати з чистої анкети">🧹 Новий клієнт</button></h2>
   <p class="hint" style="margin-top:-8px">За замовчуванням анкета й записи живуть лише у відкритій вкладці. Локальна копія в браузері вмикається окремою кнопкою, зберігається без шифрування й не підходить для спільного пристрою.</p>
-  <div class="notice" id="storageStatus" role="status" aria-live="polite" style="display:none"></div>
+
   <div class="grid cols-4">
     <label class="f">Ім'я клієнта
       <input type="text" id="fName" placeholder="Напр., Олена">
@@ -69,6 +79,7 @@
     <label class="f" style="grid-column:span 2">Склад тіла <span class="opt">оцінює спеціаліст</span>
       <span class="muscular-choice"><input type="checkbox" id="fMuscular">
         Виражена м’язова маса / атлетична статура</span>
+      <span class="hint">Поправка +8% до оцінки обміну є припущенням застосунку. Вказана вручну підтримка має пріоритет.</span>
     </label>
     <label class="f" style="grid-column:span 2">Рух протягом дня (робота та побут)
       <select id="fLifestyle">
@@ -119,20 +130,23 @@
     </div>
   </details>
   <details class="excl pro-only" id="exclBlock">
-    <summary>Виключення продуктів (алергії та вподобання) <span id="exCount"></span></summary>
+    <summary>Продукти, яких уникаю <span id="exCount"></span></summary>
     <div class="presets" id="exPresets">
       <button type="button" class="preset" data-set="vegetarian">🌱 Вегетаріанське</button>
       <button type="button" class="preset" data-set="lactose">🥛 Без лактози</button>
       <button type="button" class="preset" data-set="fish">🐟 Без риби</button>
       <button type="button" class="preset" data-set="gluten">🌾 Без глютену</button>
+      <button type="button" class="preset" data-set="egg">Без яєць</button>
+      <button type="button" class="preset" data-set="soy">Без сої</button>
+      <button type="button" class="preset" data-set="nuts">Без горіхів та арахісу</button>
     </div>
+    <label class="nv-check"><input type="checkbox" id="strict"> Обережний добір без власних продуктів, солодощів і частини сумішей</label>
     <div class="exsearch">
       <input type="text" id="exSearch" placeholder="Знайти продукт, щоб виключити (напр., гриби)">
       <div class="exmatches" id="exMatches"></div>
     </div>
     <div class="exlist" id="exList"></div>
-    <p class="hint" style="margin-top:10px">Виключені продукти не з'являться ні в згенерованому меню,
-      ні у випадаючих списках.</p>
+    <p class="hint" style="margin-top:10px">Враховуємо відомі складники рецептів. За алергії завжди перевіряйте етикетку, склад та можливі сліди. Фільтри не гарантують відсутності алергенів.</p>
   </details>
 </section>
 
@@ -202,7 +216,7 @@
           <button type="button" data-v="5">5</button>
         </div>
       </fieldset>
-      <label class="f">Смаколики (гнучка дієта 80/20)
+      <label class="f">Десерт окремо від основних прийомів
         <span class="range-wrap"><input type="range" id="sSweet" min="0" max="20" value="10" step="5">
         <span id="sSweetOut">10%</span></span>
       </label>
@@ -221,10 +235,17 @@
         <span class="hint">Залиште порожнім для формули або вкажіть реальну підтримку з досвіду.</span>
       </label>
     </div>
+    <div class="nv-prefs">
+      <label><input type="checkbox" id="budget"> Прості бюджетні продукти</label>
+      <label><input type="checkbox" id="quick"> Менше готування</label>
+      <label><input type="checkbox" id="cold"> Обід без підігріву</label>
+      <label id="powderRow"><input type="checkbox" id="powder"> Дозволити гороховий протеїн</label>
+    </div>
+    <p class="hint">Ці побажання враховуються при генерації. Виключення мають пріоритет.</p>
     <p class="hint" id="weekModeHint" style="margin-top:10px"></p>
     <p class="hint" id="sweetHint" style="margin-top:8px">Смаколики — це запланований десерт у межах
       денної норми: частка калорій виділяється на солодке/улюблене, а основні прийоми пропорційно
-      зменшуються. Це знижує ризик зривів. 0% — вимкнути слот повністю.</p>
+      зменшуються. За 0% десерт вимкнено.</p>
     <div class="f" style="margin-top:14px">Час прийомів їжі</div>
     <div class="timerow" id="timeRow"></div>
     <div class="adv-actions">
@@ -260,20 +281,25 @@
 <section class="card" id="step3">
   <div class="step-tag"><span class="num">3</span> Конструктор меню</div>
   <h2>Тижневе меню</h2>
-  <p class="hint" style="margin-top:-8px">Продукти в кожному списку — рівноцінні за калорійністю:
-    змінюйте будь-який, а грами перерахуються автоматично. Грами можна відредагувати вручну
-    (кнопка ↺ повертає авторозрахунок). У кінці кожного списку є група «Страви» —
-    борщ і рагу серед овочів, вареники й деруни серед гарнірів, голубці й сирники серед білкових;
-    їхні калорії приблизні (≈), бо залежать від рецепта.</p>
-  <p class="hint manual-choice-note">У ручному режимі одна категорія має однаковий список у всіх прийомах їжі.
-    Можна свідомо повторювати той самий продукт або скопіювати готовий день на весь тиждень.</p>
+  <div id="dailyBrief" aria-live="polite"></div>
+  <details class="pro-only nv-fold"><summary>Як редагувати меню</summary>
+    <p class="hint manual-choice-note">Зірочка додає продукт до улюблених. Ручна вага фіксує порцію під час вирівнювання. Кнопка ↺ повертає автоматичну порцію. Після заміни перевірте підсумок дня.</p>
+  </details>
+  <div class="toolbar nv-tools">
+    <button class="btn" id="undoPlan" disabled>↶ Скасувати</button>
+    <button class="btn primary pro-only" id="reviewPlan">Перевірити тиждень</button>
+    <button class="btn primary" id="openPersonal" hidden>Відкрити мій день</button>
+  </div>
+  <div id="weekReview" class="pro-only" hidden></div>
   <div class="toolbar">
     <div class="daytabs" id="dayTabs"></div>
     <span style="flex:1"></span>
-    <button class="btn pro-only" id="btnGenDay">Згенерувати день</button>
+
     <button class="btn autofit-btn pro-only" id="btnAutoFit" title="Підкоригувати порції або замінити окремі позиції базовими продуктами, щоб день точніше влучив у норму">Вирівняти БЖВ дня</button>
+    <details class="nv-actions pro-only"><summary class="btn">Дії з меню</summary>
+    <button class="btn pro-only" id="btnGenDay">Згенерувати день</button>
     <button class="btn pro-only" id="btnCopyDay">Копіювати день на весь тиждень</button>
-    <button class="btn primary pro-only" id="btnGenWeek">🎲 Згенерувати тиждень</button>
+    <button class="btn primary pro-only" id="btnGenWeek">Згенерувати тиждень</button></details>
   </div>
   <div class="notice" id="poolWarn" style="display:none"></div>
   <div class="notice" id="legacySwapStatus" hidden>Для замін потрібне нове посилання від спеціаліста. Це меню можна переглянути й роздрукувати.</div>
@@ -293,18 +319,20 @@
 <section class="card" id="step4">
   <div class="step-tag"><span class="num">4</span> Результат</div>
   <h2>Список покупок на тиждень</h2>
+  <label class="nv-check"><input type="checkbox" id="ingredients"> Розкласти домашні страви на інгредієнти</label>
+  <p class="hint">Кількості для рецептів орієнтовні. Позначте, що вже є вдома. Ці позиції не потраплять до скопійованого списку.</p>
   <details class="shop-details" id="shopDetails">
     <summary><span class="shop-summary-main"><span class="shop-bag" aria-hidden="true"></span><span><b>Відкрити список покупок</b><small id="shopCount">—</small></span></span>
       <span class="shop-toggle"><span class="when-closed">Показати</span><span class="when-open">Згорнути</span><i aria-hidden="true">⌄</i></span></summary>
     <div class="shop" id="shopList"></div>
   </details>
-  <label class="f pro-only" style="margin-top:18px">Нотатка клієнту (буде видно у клієнтському режимі та в PDF)
+  <label class="f pro-only coach-tool" style="margin-top:18px">Нотатка клієнту (буде видно у клієнтському режимі та в PDF)
     <textarea id="proNote" rows="3" placeholder="Напр.: Олено, це пробний тиждень. Рідину пийте регулярно протягом дня; у спеку та після тренувань потреба може зростати. Зважування — щосереди зранку. Питання — у Telegram."></textarea>
   </label>
   <div class="actions">
     <button class="btn primary" id="btnPrint">🖨 Роздрукувати / Зберегти в PDF</button>
     <button class="btn" type="button" id="btnCopyShop">📋 Скопіювати список покупок</button>
-    <button class="btn primary pro-only" id="btnShareClient">👤 Посилання на спрощений вигляд</button>
+    <button class="btn primary pro-only" id="btnShareClient">Передати клієнту</button>
     <button class="btn pro-only" id="btnShare">🔗 Посилання колезі</button>
     <button class="btn pro-only" id="btnSave">💾 Зберегти у файл</button>
     <button class="btn pro-only" id="btnLoad">📂 Завантажити з файлу</button>
@@ -312,7 +340,7 @@
     <button class="btn" id="btnForgetLocal">🗑 Видалити локальну копію</button>
     <input type="file" id="fileInput" accept=".json" style="display:none">
   </div>
-  <p class="hint pro-only" style="margin-top:10px">Посилання на спрощений вигляд передає меню без поля імені, талії, медичного скринінгу, історії ваги та check-in. Перевірте нотатку спеціаліста: вона теж входить у посилання. Це не пароль і не контроль доступу. «Посилання колезі» передає повну програму й конфіденційні поля — надсилайте його лише довіреному отримувачу.</p>
+  <p class="hint pro-only coach-tool" style="margin-top:10px">Посилання на спрощений вигляд передає меню без поля імені, талії, медичного скринінгу, історії ваги та check-in. Перевірте нотатку спеціаліста: вона теж входить у посилання. Це не пароль і не контроль доступу. «Посилання колезі» передає повну програму й конфіденційні поля — надсилайте його лише довіреному отримувачу.</p>
   <details class="addprod pro-only">
     <summary>Додати свій продукт до бази</summary>
     <div class="addgrid">
@@ -325,9 +353,9 @@
           <option value="sweet">Смаколики</option>
         </select></label>
       <label class="f">Ккал/100 г<input type="number" id="npK" min="1" max="950"></label>
-      <label class="f">Білки<input type="number" id="npP" min="0" max="100" step="0.1"></label>
-      <label class="f">Жири<input type="number" id="npF" min="0" max="100" step="0.1"></label>
-      <label class="f">Вугл.<input type="number" id="npC" min="0" max="100" step="0.1"></label>
+      <label class="f">Білки<input type="number" required id="npP" min="0" max="100" step="0.1"></label>
+      <label class="f">Жири<input type="number" required id="npF" min="0" max="100" step="0.1"></label>
+      <label class="f">Вугл.<input type="number" required id="npC" min="0" max="100" step="0.1"></label>
       <label class="f">Клітковина<input type="number" id="npFib" min="0" max="100" step="0.1" placeholder="0"></label>
       <label class="f">Раціон
         <select id="npDiet">
@@ -347,6 +375,54 @@
   </details>
   <p class="hint" style="margin-top:14px">Програма має рекомендаційний характер і не замінює консультацію лікаря.
     При хронічних захворюваннях, вагітності чи РХП раціон погоджуйте з лікарем.</p>
+</section>
+
+
+
+<!-- ======== КРОК 5 ======== -->
+<section class="card" id="step5">
+  <div class="step-tag"><span class="num">5</span> Прогрес</div>
+  <h2>Трекінг ваги</h2>
+  <p class="hint" style="margin-top:-8px">Вносьте вагу 3–7 разів на тиждень в однакових умовах,
+    бажано зранку після туалету. Застосунок згладить добові коливання. Для збереження після закриття вкладки увімкніть локальну копію.</p>
+  <div class="wform">
+    <label class="f">Дата<input type="date" id="wDate"></label>
+    <label class="f">Вага, кг<input type="number" id="wKg" min="30" max="300" step="0.1" placeholder="70.5"></label>
+    <label class="f">Талія, см <span class="opt">необов’язково</span><input type="number" id="wWaist" min="40" max="250" step="0.1" placeholder="82"></label>
+    <button class="btn primary" id="btnAddW" style="height:38px">Додати запис</button>
+  </div>
+  <div class="wsum" id="wSummary"></div>
+  <div class="checkin">
+    <h3>Щотижневий check-in</h3>
+    <p class="hint">Заповнюйте раз на тиждень. Це допомагає відрізнити потребу в корекції калорій від пропусків меню або недостатнього відновлення.</p>
+    <div class="ciform">
+      <label class="f">Дата<input type="date" id="ciDate"></label>
+      <label class="f">Дотримання меню, %
+        <select id="ciAdherence"><option value="50">≈ 50%</option><option value="65">≈ 65%</option><option value="80">≈ 80%</option><option value="90" selected>≈ 90%</option><option value="100">100%</option></select>
+      </label>
+      <label class="f">Голод <span class="opt">1 — низький, 5 — високий</span>
+        <select id="ciHunger"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+      </label>
+      <label class="f">Енергія <span class="opt">1 — низька, 5 — висока</span>
+        <select id="ciEnergy"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+      </label>
+      <label class="f">Тренування <span class="opt">1 — гірше, 5 — краще</span>
+        <select id="ciPerformance"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+      </label>
+      <button class="btn" id="btnAddCheckin" style="height:38px">Зберегти check-in</button>
+    </div>
+    <div id="ciLatest"></div>
+    <ul class="cilist" id="ciList"></ul>
+  </div>
+  <div id="wAdaptive"></div>
+  <details class="nv-fold" id="coachReport">
+    <summary>Звіт тренеру за 7 днів</summary>
+    <textarea id="reportText" rows="6" aria-label="Звіт тренеру"></textarea>
+    <button class="btn primary" type="button" id="copyReport">Скопіювати звіт</button>
+    <span role="status" id="reportStatus"></span>
+  </details>
+  <div class="wchart" id="wChart"></div>
+  <ul class="wlist" id="wList"></ul>
 </section>
 
 <aside class="training-promo" aria-labelledby="trainingPromoTitle">
@@ -390,48 +466,7 @@
       href="mailto:igsamchenko@gmail.com?subject=Консультація%20щодо%20харчування">Потрібна консультація щодо харчування?</a>
   </div>
 </aside>
-
-<!-- ======== КРОК 5 ======== -->
-<section class="card" id="step5">
-  <div class="step-tag"><span class="num">5</span> Прогрес</div>
-  <h2>Трекінг ваги</h2>
-  <p class="hint" style="margin-top:-8px">Вносьте вагу 3–7 разів на тиждень в однакових умовах,
-    бажано зранку після туалету. Застосунок згладить добові коливання; записи зберігаються на цьому пристрої.</p>
-  <div class="wform">
-    <label class="f">Дата<input type="date" id="wDate"></label>
-    <label class="f">Вага, кг<input type="number" id="wKg" min="30" max="300" step="0.1" placeholder="70.5"></label>
-    <label class="f">Талія, см <span class="opt">необов’язково</span><input type="number" id="wWaist" min="40" max="250" step="0.1" placeholder="82"></label>
-    <button class="btn primary" id="btnAddW" style="height:38px">Додати запис</button>
-  </div>
-  <div class="wsum" id="wSummary"></div>
-  <div class="checkin">
-    <h3>Щотижневий check-in</h3>
-    <p class="hint">Заповнюйте раз на тиждень. Це допомагає відрізнити потребу в корекції калорій від пропусків меню або недостатнього відновлення.</p>
-    <div class="ciform">
-      <label class="f">Дата<input type="date" id="ciDate"></label>
-      <label class="f">Дотримання меню, %
-        <select id="ciAdherence"><option value="50">≈ 50%</option><option value="65">≈ 65%</option><option value="80">≈ 80%</option><option value="90" selected>≈ 90%</option><option value="100">100%</option></select>
-      </label>
-      <label class="f">Голод <span class="opt">1 — низький, 5 — високий</span>
-        <select id="ciHunger"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
-      </label>
-      <label class="f">Енергія <span class="opt">1 — низька, 5 — висока</span>
-        <select id="ciEnergy"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
-      </label>
-      <label class="f">Тренування <span class="opt">1 — гірше, 5 — краще</span>
-        <select id="ciPerformance"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
-      </label>
-      <button class="btn" id="btnAddCheckin" style="height:38px">Зберегти check-in</button>
-    </div>
-    <div id="ciLatest"></div>
-    <ul class="cilist" id="ciList"></ul>
-  </div>
-  <div id="wAdaptive"></div>
-  <div class="wchart" id="wChart"></div>
-  <ul class="wlist" id="wList"></ul>
-</section>
-
-<div class="cta">
+<div class="cta pro-only">
   <div class="ava">ІС</div>
   <div class="txt">
     <b>Потрібна персональна програма з супроводом?</b>
@@ -505,17 +540,17 @@
   </div>
 </dialog>
 <div id="printView"></div>
-<script src="./food-data.js?v=54"></script>
-<script src="./app.js?v=54"></script>
-<script src="./i18n-ui.js?v=54"></script>
-<script src="./i18n-safety.js?v=54"></script>
-<script src="./i18n-foods-1.js?v=54"></script>
-<script src="./i18n-foods-2.js?v=54"></script>
-<script src="./i18n-recipes.js?v=54"></script>
-<script src="./i18n-sprint2.js?v=54"></script>
-<script src="./i18n-adaptive.js?v=54"></script>
-<script src="./i18n-checkin.js?v=54"></script>
-<script src="./i18n-weighing.js?v=54"></script>
-<script src="./i18n.js?v=54"></script>
+<script src="./food-data.js?v=55"></script>
+<script src="./app.js?v=55"></script>
+<script src="./i18n-ui.js?v=55"></script>
+<script src="./i18n-safety.js?v=55"></script>
+<script src="./i18n-foods-1.js?v=55"></script>
+<script src="./i18n-foods-2.js?v=55"></script>
+<script src="./i18n-recipes.js?v=55"></script>
+<script src="./i18n-sprint2.js?v=55"></script>
+<script src="./i18n-adaptive.js?v=55"></script>
+<script src="./i18n-checkin.js?v=55"></script>
+<script src="./i18n-weighing.js?v=55"></script>
+<script src="./i18n.js?v=55"></script>
 </body>
 </html>
