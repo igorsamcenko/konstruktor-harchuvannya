@@ -453,10 +453,30 @@ const FOOD_FAMILIES = [
  ['f08','f21'],['f03','f27'],['p03','p33']
 ];
 const FOOD_ALIASES=new Map(FOOD_FAMILIES.flatMap(group=>group.map(id=>[id,group])));
-for(const p of PRODUCTS){
-  if(['p18','p19','f22'].includes(p.i)) p.excludes=[...p.excludes||[],'egg'];
-  if(['f04','f05','f06','f07','f08','f21','s25','s37','s44','s46'].includes(p.i))
-    p.excludes=[...p.excludes||[],'nuts'];
+/* Allergen tags added after the product table. Sources for branded items are
+   manufacturer or UK retailer label PDFs (see FOOD_DATA.md, "Allergen tags").
+   Generic sweets, cakes and processed meats use their typical recipe; brands vary,
+   so for an allergy filter we exclude whenever the allergen is a usual ingredient
+   or a usual "may contain" warning. A false exclusion costs one menu choice;
+   a missed one can cost a reaction. */
+const ALLERGEN_TAGS = {
+  egg:['p18','p19','f22',
+    's03','s05','s08','s10','s11','s13','s20','s21','s22','s23',
+    's25','s26','s27','s28','s29','s30','s31','s32','s35','s36',
+    's37','s38'],
+  nuts:['f04','f05','f06','f07','f08','f21','f31',
+    's01','s02','s07','s12','s13',
+    's25','s26','s27','s28','s29','s30','s31','s32','s36',
+    's37','s38','s39','s40','s42','s44','s45','s46','s48','s49'],
+  gluten:['c39','s12','s38','s45','s49','p48'],
+  soy:['vp13','vp14','p35','p41','p48',
+    's01','s02','s12','s13','s16','s35',
+    's37','s38','s39','s41','s42','s43','s44','s45','s46','s48','s49'],
+  lactose:['p48']
+};
+for(const [tag,ids] of Object.entries(ALLERGEN_TAGS)) for(const id of ids){
+  const p=PRODUCTS.find(x=>x.i===id);
+  if(p && !p.excludes?.includes(tag)) p.excludes=[...p.excludes||[],tag];
 }
 for(const [index,[yieldG,parts]] of BATCH_RECIPES.entries()){
   const dish=PRODUCTS.find(p=>p.i==='m'+String(index+1).padStart(2,'0'));

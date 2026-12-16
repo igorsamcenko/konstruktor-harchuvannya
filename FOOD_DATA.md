@@ -65,3 +65,24 @@ Values per 100 g were read on 2026-12-16. `cb` is carbohydrate by difference. Ea
 | `d23` | Vanilla protein pudding | Manufacturer label, Ehrmann High Protein |
 | `d24` | Vanilla curd dessert 7% | Manufacturer label, «Наше», via zakaz.ua |
 | `m32`–`m38` | Pelmeni, Olivier, meat patty, roast chicken, goulash, kapusniak, pea soup | Calculated from the recipe ingredients and yield; flour from [USDA FDC 168894](https://fdc.nal.usda.gov/food-details/168894/nutrients) |
+
+## Allergen tags (2026-12-16)
+
+`ALLERGEN_TAGS` in `food-data.js` adds allergen tags after the product table; dishes then inherit every tag of their recipe parts. Rule: tag a product when the allergen is an ingredient, and also when its usual label carries a "may contain" warning for nuts or peanuts or for gluten-containing cereals. For a generic product (chocolate, sweets, cakes, frankfurters, ham) the tag follows the typical recipe, because brands differ and an allergy filter should over-exclude rather than miss.
+
+Branded labels checked (UK retailer label PDFs or the manufacturer page):
+
+| Product | Contains | May contain | Source |
+|---|---|---|---|
+| Mars | barley, eggs, milk, soya | peanuts | https://www.onestop.co.uk/wp-content/uploads/Mars-Chocolate-Bar-51g-380332.pdf |
+| Snickers | eggs, milk, peanuts, soya | | https://www.onestop.co.uk/wp-content/uploads/Snickers-Chocolate-Bar-48g-380333.pdf |
+| Twix | milk, soya, wheat | almonds, barley, gluten, hazelnuts, oats | https://www.onestop.co.uk/wp-content/uploads/Twix-Chocolate-Biscuit-Twin-Bars-50g-378461.pdf |
+| KitKat Chunky | milk, wheat | nuts, peanuts | https://www.onestop.co.uk/wp-content/uploads/Kit-Kat-Chunky-4-x-32g-128g-403646.pdf |
+| Bounty | milk, soya | | https://www.onestop.co.uk/wp-content/uploads/Bounty-Coconut-Milk-Chocolate-Duo-Bar-57g-221350.pdf |
+| Kinder Bueno | hazelnuts, wheat, milk, soy lecithin | | https://www.kinder.com/me/en/kinder-bueno |
+| Oreo | soya, wheat | milk | https://www.onestop.co.uk/wp-content/uploads/Oreo-Original-Sandwich-Biscuits-154g-368891.pdf |
+| M&M's Peanut | milk, peanuts, soya | almonds, hazelnuts | https://www.onestop.co.uk/wp-content/uploads/MandMs-Peanut-Chocolate-Pouch-Bag-125g-397420.pdf |
+| Milka Alpine Milk | hazelnuts, milk, soya | other nuts, gluten | https://www.ocado.com/products/milka-alpine-milk-chocolate-bar/14286011 |
+| Nutella | hazelnuts, milk, soya | | https://www.nutella.com/uk/en/products/nutella |
+
+Ukrainian packaging can differ from these UK labels; the tags follow the stricter reading. Sesame (f33, hummus vp11) has no preset yet.

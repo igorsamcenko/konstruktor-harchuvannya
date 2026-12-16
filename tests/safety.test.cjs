@@ -20,7 +20,7 @@ assert(progressStart>0&&progressEnd>progressStart,'progress render source is dis
 const progressRender = app.slice(progressStart,progressEnd);
 const ids = [...documentHtml.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
 assert(documentHtml.includes('<link rel="stylesheet" href="./styles.css?v=55">') &&
-  documentHtml.includes('<script src="./food-data.js?v=59"></script>') &&
+  documentHtml.includes('<script src="./food-data.js?v=60"></script>') &&
   documentHtml.includes('<script src="./app.js?v=59"></script>') &&
   !/<script>/.test(documentHtml),
   'application CSS and JavaScript are externalized');
@@ -161,7 +161,7 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext('let __seed=123456789; Math.random=()=>((__seed=Math.imul(__seed,1664525)+1013904223>>>0)/4294967296);', context);
-vm.runInContext(core + '\nglobalThis.api = {state, PRODUCTS, MEAL_COMPS, PRESETS, escHtml, sanitizeTime, sanitizeTimes, sanitizeCustomProduct, addCustomProduct, removeCustomProducts, applyPortableState, excludedSet, migrateExclusionState, migrateSettings, setPresetState, setManualExclusion, sanitizeProfile, calculationAge, activityFactor, calcTargets, calcWeight, categoryMatches, dietAllows, pool, selectList, menuPoolReport, medicalSafety, generationBlockReason, safeGenWeek, calcDay, genWeek, genMealForDay, enforceWeeklyProductLimits, gramBounds, portionUnit, dayScore, simpleFitCandidates, simpleFitScore, fitSimpleDay, qualityNutrients, qualityLimits, forecastRange, expectedWeightAt, normalizeWeightEntries, normalizeCheckins, recentCheckin, rollingWeightPoints, robustWeeklyRate, weightFeedback, swapAlternatives, applyClientSwap, recommendedForSlot, mealIdeaTip, goalRecommendations};', context);
+vm.runInContext(core + '\nglobalThis.api = {state, PRODUCTS, MEAL_COMPS, PRESETS, fixExcludedInDays, escHtml, sanitizeTime, sanitizeTimes, sanitizeCustomProduct, addCustomProduct, removeCustomProducts, applyPortableState, excludedSet, migrateExclusionState, migrateSettings, setPresetState, setManualExclusion, sanitizeProfile, calculationAge, activityFactor, calcTargets, calcWeight, categoryMatches, dietAllows, pool, selectList, menuPoolReport, medicalSafety, generationBlockReason, safeGenWeek, calcDay, genWeek, genMealForDay, enforceWeeklyProductLimits, gramBounds, portionUnit, dayScore, simpleFitCandidates, simpleFitScore, fitSimpleDay, qualityNutrients, qualityLimits, forecastRange, expectedWeightAt, normalizeWeightEntries, normalizeCheckins, recentCheckin, rollingWeightPoints, robustWeeklyRate, weightFeedback, swapAlternatives, applyClientSwap, recommendedForSlot, mealIdeaTip, goalRecommendations};', context);
 
 const a = context.api;
 const reset = () => {
@@ -612,6 +612,63 @@ assert.equal(a.PRODUCTS.find(p => p.i === 'd13').c, 'sweet', 'sweet curd mass is
 assert(!a.selectList('protein').some(p => p.i === 'd13'), 'sweet curd mass is not suggested as a protein food');
 
 assert(a.PRESETS.gluten.includes('s11') && a.PRESETS.gluten.includes('s42'), 'cheesecake and Kinder Bueno respect gluten exclusions');
+
+/* Allergen filters: a product whose name points to an allergen must carry its tag.
+   Regression for Kinder Bueno passing «Без горіхів та арахісу». */
+const ALLERGEN_NAME_RULES = {
+  nuts:/горіх|фундук|мигдал|арахіс|кеш|фісташ|Nutella|Bueno|Snickers|M&M|Milka|Twix|KitKat|Mars|шоколад|цукерк|торт(?!ил)|медовик|халв|мюслі|тістечк/i,
+  egg:/яйц|яєч|майонез|зефір|пастил|печиво|круасан|чізкейк|вафл|пряник|сушк|бублик|торт(?!ил)|медовик|сметанник|еклер|трубочк|донат|тістечк|Snickers|Mars/i,
+  gluten:/борош|пшенич|житн|ячн|перлов|манн|булгур|кускус|макарон|вермішел|хліб|батон|лаваш|галет|печиво|вафл|пряник|сушк|бублик|торт(?!ил)|медовик|еклер|донат|круасан|Twix|KitKat|Bueno|Oreo|Mars|Milka|пластівц|мюслі|сосиск/i,
+  soy:/соя|сої|тофу|шоколад|Nutella|Bueno|Snickers|M&M|Milka|Twix|Mars|Bounty|Oreo|сосиск/i,
+  lactose:/молок|кефір|йогурт|ряжанк|сметан|вершк|масло вершк|бринз|моцарел|сулугун|фета|адигей|плавлен|сирок|сирн|сир кисломолоч|сир твердий|пломбір|згущ|айран|пудинг|сироватков|Snickers|Mars|Twix|KitKat|Bounty|Bueno|Milka|Nutella|M&M/i
+};
+for (const [tag, rule] of Object.entries(ALLERGEN_NAME_RULES)) {
+  const missed = a.PRODUCTS.filter(p => !p.custom && rule.test(p.n) && !a.PRESETS[tag].includes(p.i)).map(p => p.i + ' ' + p.n);
+  assert.deepEqual(missed, [], tag + ' filter covers every product whose name names the allergen');
+}
+assert(a.PRESETS.nuts.includes('s42'), 'Kinder Bueno (hazelnuts) is excluded by the nut filter');
+for (const id of ['s37','s38']) assert(a.PRESETS.egg.includes(id), id + ' (egg white powder) is excluded by the egg filter');
+assert(a.PRESETS.gluten.includes('s38'), 'Mars (barley malt) is excluded by the gluten filter');
+for (const id of ['s37','s38','s39','s41','s42','s43','s44','s45','s46']) assert(a.PRESETS.soy.includes(id), id + ' (soya lecithin) is excluded by the soy filter');
+for (const dish of a.PRODUCTS.filter(p => p.recipe)) {
+  for (const id of Object.keys(dish.recipe.parts)) {
+    const part = a.PRODUCTS.find(p => p.i === id);
+    for (const tag of ['nuts','egg','gluten','soy','lactose','fish'])
+      if (part?.excludes?.includes(tag)) assert(dish.excludes.includes(tag), dish.i + ' inherits ' + tag + ' from ' + id);
+  }
+}
+/* every preset keeps generated, existing and swapped menus free of excluded foods */
+const ALLERGEN_PRESETS = ['nuts','egg','gluten','soy','lactose','fish','vegetarian'];
+const assertMenuClean = (ex, label) => {
+  a.state.days.forEach((day, di) => {
+    const items = a.calcDay(di).meals.flatMap(m => m.items);
+    for (const it of items) {
+      assert(!ex.has(it.p.i), label + ': ' + it.p.n + ' stays out of day ' + (di + 1));
+      for (const id of Object.keys(it.p.recipe?.parts || {})) assert(!ex.has(id), label + ': recipe part ' + id + ' of ' + it.p.n);
+    }
+    for (const meal of day) for (const c of meal) assert(!ex.has(c.prodId), label + ': stored menu keeps no ' + c.prodId);
+  });
+};
+for (const tag of ALLERGEN_PRESETS) {
+  for (const sweetPct of [10, 20]) {
+    reset();
+    a.state.settings.sweetPct = sweetPct;
+    a.setPresetState(tag, true);
+    a.genWeek();
+    assertMenuClean(a.excludedSet(), tag + ' generated (sweets ' + sweetPct + '%)');
+  }
+  reset();
+  a.state.settings.sweetPct = 20;
+  a.genWeek();
+  a.state.days[0].forEach((meal, mi) => meal.forEach(c => {
+    const hit = a.PRESETS[tag].find(id => a.pool(a.MEAL_COMPS[c.mealId]?.[meal.indexOf(c)]?.cat || 'sweet').some(p => p.i === id));
+    if (hit) c.prodId = hit;
+  }));
+  a.setPresetState(tag, true);
+  a.fixExcludedInDays();
+  assertMenuClean(a.excludedSet(), tag + ' enabled after the menu was built');
+}
+reset();
 a.state.profile.diet = 'vegan';
 const s01 = a.PRODUCTS.find(p => p.i === 's01');
 assert(a.dietAllows(s01), 'dark chocolate 70% is allowed on a vegan diet');
