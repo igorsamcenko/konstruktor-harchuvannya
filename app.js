@@ -537,6 +537,14 @@ const pool = (cat, brkOnly) => {
   return arr;
 };
 const rnd = arr => arr[Math.floor(Math.random()*arr.length)];
+/* автоменю: основні продукти випадають частіше, «іноді» — зрідка (один виклик Math.random) */
+const STAPLE_WEIGHT = p => p.core ? 3 : p.rare ? 0.2 : 1;
+function staplePick(arr){
+  const total = arr.reduce((s,p)=>s+STAPLE_WEIGHT(p),0);
+  let x = Math.random()*total;
+  for(const p of arr){ x -= STAPLE_WEIGHT(p); if(x<0) return p; }
+  return arr[arr.length-1];
+}
 /* список для випадаючого меню: без приправ, страви — окремою групою */
 function selectList(cat, keepId){
   const direct=PRODUCTS.filter(p=>productFitsSlot(p,cat) && (!p.season || p.i===keepId)
@@ -1030,7 +1038,7 @@ function newComp(mealId, tplIdx, prevProdId){
   }
   if(prevProdId && ps.length>1) ps = ps.filter(p=>p.i!==prevProdId);
   if(!ps.length) throw new Error('Немає дозволених продуктів для категорії '+tpl.cat);
-  return { mealId, prodId: rnd(ps).i, customG:null };
+  return { mealId, prodId: staplePick(ps).i, customG:null };
 }
 function randomDay(prevDay){
   const plan = getPlan();
@@ -1312,7 +1320,23 @@ function fitSimpleDay(di=state.activeDay){
   ensureDays();
   const t = calcTargets(), before = calcDay(di);
   const beforeScore = simpleFitScore(before,t), ops = [];
-  if(beforeScore < 0.003 && fitSimpleMaxDev(before, t) <= 0.03 && mealProteinPenalty(before, t) === 0){
+  /* спершу піднімаємо порції, менші за нижню межу продукту, до цієї межі на місці */
+  const raised = new Set();
+  for(let mi=0; mi<before.meals.length; mi++){
+    if(eatenAt(di,mi)) continue;
+    for(const it of before.meals[mi].items){
+      const slotIdx = it.ci;
+      const comp = state.days[di] && state.days[di][mi] && state.days[di][mi][slotIdx];
+      if(!comp || comp.locked || !SIMPLE_FIT_CATS.has(it.tpl.cat)) continue;
+      const [lo,hi] = gramBounds(it.p);
+      if(!(it.g < lo - 0.5)) continue;
+      const g = simpleFitPortion(it.p, lo, lo, hi);
+      comp.customG = g;
+      raised.add(mi+':'+slotIdx);
+      ops.push({mi, ci:slotIdx, p:it.p, g, oldP:it.p, oldG:it.g, raised:true});
+    }
+  }
+  if(!raised.size && beforeScore < 0.003 && fitSimpleMaxDev(before, t) <= 0.03 && mealProteinPenalty(before, t) === 0){
     return {changed:false, before, after:before, ops:[], beforeScore, afterScore:beforeScore};
   }
   for(let pass=0; pass<8; pass++){
@@ -1332,7 +1356,8 @@ function fitSimpleDay(di=state.activeDay){
           const [lo,hi] = gramBounds(p);
           const kcal = it.g*it.p.k/100;
           const base = p.i===it.p.i ? it.g : kcal/Math.max(1,p.k)*100;
-          const swapPen = p.i===it.p.i ? 0 : 0.0025;
+          /* щойно піднятий до норми продукт людина обрала сама — міняємо його лише за великого виграшу */
+          const swapPen = p.i===it.p.i ? 0 : raised.has(mi+':'+slotIdx) ? 0.03 : 0.0025;
           for(const g of simpleFitPortions(p,base,lo,hi,it.tpl.cat)){
             if(p.i===it.p.i && Math.abs(g-it.g)<0.5) continue;
             const test = cloneDay(state.days[di]);
@@ -1352,7 +1377,7 @@ function fitSimpleDay(di=state.activeDay){
     ops.push(best);
   }
   const after = calcDay(di), afterScore = simpleFitScore(after,t);
-  return {changed:afterScore < beforeScore - 0.00015 && ops.length>0, before, after, ops, beforeScore, afterScore};
+  return {changed:(raised.size>0 || afterScore < beforeScore - 0.00015) && ops.length>0, before, after, ops, beforeScore, afterScore};
 }
 function autoFitSimpleDay(){
   const res = fitSimpleDay(state.activeDay);

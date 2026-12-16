@@ -131,6 +131,37 @@ setImmediate(async()=>{
    closeProductPicker(false);
    restore();
  }`);
+ run(`{
+   /* Автоменю частіше бере основні продукти; «Вирівняти БЖВ дня» спершу доводить замалі порції до норми. */
+   const restore=(o=>()=>applyPortableState(JSON.parse(o)))(JSON.stringify(localSnapshot()));
+   const goal=state.profile.goal;
+   let n=0,core=0,rare=0;
+   for(const g of ['loss','maintain','gain'])for(let rep=0;rep<2;rep++){
+     state.profile.goal=g;genWeek();
+     for(let d=0;d<7;d++)calcDay(d).meals.forEach(m=>m.items.forEach(it=>{n++;if(it.p.core)core++;if(it.p.rare)rare++;}));
+   }
+   assert(core/n>0.45,'automenu uses staples often: '+(core/n).toFixed(2));
+   assert(rare/n<0.03,'automenu uses occasional foods rarely: '+(rare/n).toFixed(3));
+   state.profile.goal=goal;
+   const li=getPlan().findIndex(m=>m.id==='l');
+   const pi=MEAL_COMPS.l.findIndex(t=>t.cat==='protein');
+   for(let rep=0;rep<5;rep++){
+     genWeek();
+     const comp=state.days[0][li][pi];
+     const [lo]=gramBounds(prodById(comp.prodId));
+     const pid=comp.prodId;
+     comp.customG=Math.max(5,lo-20);comp.locked=false;
+     const res=fitSimpleDay(0);
+     assert(res.changed,'fitter reports the repair');
+     assert.equal(state.days[0][li][pi].prodId,pid,'under-portioned lunch protein is kept');
+     assert(state.days[0][li][pi].customG>=lo,'under-portioned lunch protein grows to its lower bound');
+     calcDay(0).meals.forEach((m,mi)=>m.items.forEach(it=>{
+       if(!state.days[0][mi][it.ci].locked)
+         assert(it.g>=gramBounds(it.p)[0]-0.5,'no portion below its lower bound after fitting: '+it.p.i+' '+it.g);
+     }));
+   }
+   restore();
+ }`);
  const link=await run("packStateToUrl(true)");
  ctx.location.hash=link.slice(link.indexOf('#'));
  assert.equal(await run('unpackStateFromHash()'),true);
