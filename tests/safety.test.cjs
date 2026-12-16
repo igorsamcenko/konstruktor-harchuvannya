@@ -20,8 +20,8 @@ assert(progressStart>0&&progressEnd>progressStart,'progress render source is dis
 const progressRender = app.slice(progressStart,progressEnd);
 const ids = [...documentHtml.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
 assert(documentHtml.includes('<link rel="stylesheet" href="./styles.css?v=55">') &&
-  documentHtml.includes('<script src="./food-data.js?v=58"></script>') &&
-  documentHtml.includes('<script src="./app.js?v=58"></script>') &&
+  documentHtml.includes('<script src="./food-data.js?v=59"></script>') &&
+  documentHtml.includes('<script src="./app.js?v=59"></script>') &&
   !/<script>/.test(documentHtml),
   'application CSS and JavaScript are externalized');
 assert(documentHtml.includes('Content-Security-Policy') && documentHtml.includes("script-src 'self'") &&
@@ -339,7 +339,9 @@ const unavailableIds = new Set([
   'p22','vp01','vp02','vp03','vp04','vp05','vp06','c06','c12','d07','d11','d12','f10','f12','f15','f16','f17','f18','f20',
   'v15','v25','v26','v29','v30','v31','v32','r24','r25','r26','r27','r28','r29','s14','s33','s34'
 ]);
-const unavailableNames = /Кролик|Креветки|Кальмар|Товстолобик|^Сом$|Горбуша|Ковбаса|Сосиски|Тушонка|перепелині|Темпе|Сейтан|Едамаме|соєв|Кіноа|Батат|Айран|Простокваша|козяче|чіа|Авокадо|Сало|Смалець|Олія лляна|Олія гарбузова|Кунжут|Спаржа|Редька|Патисон|Гриби білі|Лисички|Опеньки|мариновані|Аґрус|Ожина|Журавлина|Обліпиха|Калина|Айва|Інжир|Сушені банани|Пахлава|Макарон(?!и)/i;
+const unavailableNames = /* Кролик, креветки, кальмари, сосиски, батат, айран, чіа, авокадо, сало, кунжут і ожину
+   повернуто 16.12.2026 на прохання власника; решта лишається поза базою. */
+/Товстолобик|^Сом$|Горбуша|Ковбаса|Тушонка|перепелині|Темпе|Сейтан|Едамаме|соєв|Кіноа|Простокваша|козяче|Смалець|Олія лляна|Олія гарбузова|Спаржа|Редька|Патисон|Гриби білі|Лисички|Опеньки|мариновані|Аґрус|Журавлина|Обліпиха|Калина|Айва|Інжир|Сушені банани|Пахлава|Макарон(?!и)/i;
 assert(!a.PRODUCTS.some(p => unavailableIds.has(p.i) || unavailableNames.test(p.n)),
   'hard-to-buy exotic products are removed from the visible food database');
 assert(!a.selectList('protein').some(p => unavailableIds.has(p.i) || unavailableNames.test(p.n)),

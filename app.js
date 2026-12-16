@@ -1355,14 +1355,14 @@ function fitSimpleDay(di=state.activeDay){
         const cands = [it.p, ...simpleFitCandidates(it.tpl.cat, it.p.i, mealId).filter(p=>p.i!==it.p.i)];
         for(const p of cands){
           if(!withinLimit(p,it.p.i) || (p.i==='vp12' && !state.settings.powder))continue;
+          /* основний продукт ніколи не міняємо на неосновний */
+          if(it.p.core && !p.core && p.i!==it.p.i) continue;
           const [lo,hi] = gramBounds(p);
           const kcal = it.g*it.p.k/100;
           const base = p.i===it.p.i ? it.g : kcal/Math.max(1,p.k)*100;
           /* щойно піднятий до норми продукт людина обрала сама — міняємо його лише за великого виграшу */
-          /* основний продукт міняємо на неосновний лише за великого виграшу в БЖВ */
           const swapPen = p.i===it.p.i ? 0
-            : raised.has(mi+':'+slotIdx) ? 0.03
-            : it.p.core && !p.core ? 0.02 : 0.0025;
+            : raised.has(mi+':'+slotIdx) ? 0.03 : 0.0025;
           for(const g of simpleFitPortions(p,base,lo,hi,it.tpl.cat)){
             if(p.i===it.p.i && Math.abs(g-it.g)<0.5) continue;
             const test = cloneDay(state.days[di]);

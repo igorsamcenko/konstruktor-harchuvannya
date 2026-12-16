@@ -45,7 +45,7 @@ setImmediate(async()=>{
    state.profile.sex='m';state.settings.customTdee=1400;
    assert(planBlock());assert.throws(clientPayload);
    restore();
-   assert.equal(PRODUCTS.filter(p=>p.recipe).length,31);
+   assert.equal(PRODUCTS.filter(p=>p.recipe).length,38);
    for(const p of PRODUCTS.filter(p=>p.recipe)){
      assert(p.recipe.yieldG>0);
      for(const [id,g] of Object.entries(p.recipe.parts))assert(grocery(id)&&g>0,id);

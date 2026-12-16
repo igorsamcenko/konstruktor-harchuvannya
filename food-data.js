@@ -346,6 +346,53 @@ PRODUCTS.push(
   {i:'vp13',c:'protein',n:'Тофу твердий',k:144,p:17.3,f:8.72,cb:2.78,fb:2.3,vegan:1,veganOnly:1,roles:['snackProtein'],gb:[50,230],source:'FDC 172475',excludes:['soy']},
   {i:'vp14',c:'protein',n:'Текстурат із сої',k:327,p:51.5,f:1.2,cb:33.9,fb:17.5,dry:1,vegan:1,veganOnly:1,gb:[20,85],source:'FDC 1100465',excludes:['soy']}
 );
+
+/* USDA FoodData Central SR Legacy, read 2026-12-16 on fdc.nal.usda.gov.
+   Values per 100 g of the stated basis; cb is carbohydrate by difference.
+   Sources per record are in `source` and in FOOD_DATA.md. */
+PRODUCTS.push(
+  {i:'p43',c:'protein',n:'Тилапія',k:96,p:20.1,f:1.7,cb:0,fb:0,raw:1,na:52,sf:0.585,sug:0,source:'FDC 175176',excludes:['fish','vegetarian']},
+  {i:'p44',c:'protein',n:'Форель',k:141,p:19.9,f:6.18,cb:0,fb:0,raw:1,na:51,sf:1.38,sug:0,source:'FDC 173717',excludes:['fish','vegetarian']},
+  {i:'p45',c:'protein',n:'Креветки варені очищені',k:99,p:24,f:0.28,cb:0.2,na:111,sf:0.056,sug:0,gb:[60,200],source:'FDC 175180',excludes:['fish','vegetarian']},
+  {i:'p46',c:'protein',n:'Кальмари',k:92,p:15.6,f:1.38,cb:3.08,fb:0,raw:1,na:44,sf:0.358,sug:0,source:'FDC 174223',excludes:['fish','vegetarian']},
+  {i:'p47',c:'protein',n:'Кролик',k:136,p:20,f:5.55,cb:0,fb:0,raw:1,na:41,sf:1.66,sug:0,source:'FDC 172521',excludes:['vegetarian']},
+  {i:'p48',c:'protein',n:'Сосиски',rare:1,k:290,p:10.3,f:25.8,cb:4.17,fb:0,na:1090,sf:7.67,gb:[50,150],maxPerWeek:2,source:'FDC 172968',excludes:['vegetarian']},
+  {i:'c34',c:'carb',n:'Картопляне пюре',k:113,p:1.86,f:4.22,cb:16.8,fb:1.5,na:317,sf:2.61,sug:0,source:'FDC 168555',excludes:['lactose']},
+  {i:'c35',c:'carb',n:'Вермішель',k:371,p:13,f:1.51,cb:74.7,fb:3.2,dry:1,na:6,sf:0.277,sug:0,source:'FDC 169736',excludes:['gluten']},
+  {i:'c36',c:'carb',n:'Рисова локшина',k:364,p:5.95,f:0.56,cb:80.2,fb:1.6,dry:1,na:182,sf:0.153,sug:0,source:'FDC 169742'},
+  {i:'c37',c:'carb',n:'Гречана локшина (соба)',k:336,p:14.4,f:0.71,cb:74.6,dry:1,na:792,sf:0.136,sug:0,source:'FDC 168906',excludes:['gluten']},
+  {i:'c38',c:'carb',n:'Батат печений',k:90,p:2.01,f:0.15,cb:20.7,fb:3.3,na:36,sf:0.052,sug:0,source:'FDC 168483'},
+  {i:'c39',c:'carb',n:'Кукурудзяні пластівці',k:384,p:5.9,f:0.91,cb:88,fb:2.7,brk:1,gb:[30,80],na:571,sf:0.227,sug:7.84,source:'FDC 174648'},
+  {i:'c40',c:'carb',n:'Мюслі з сухофруктами',rare:1,k:388,p:9.5,f:6.3,cb:73.8,fb:8.5,brk:1,gb:[30,80],na:8,sf:0.711,sug:23.2,source:'FDC 169076',excludes:['gluten','nuts','lactose']},
+  {i:'d20',c:'dairy',n:'Йогурт грецький 5%',k:97,p:9,f:5,cb:3.98,fb:0,brk:1,na:35,sf:2.4,sug:0,source:'FDC 171304',excludes:['lactose']},
+  {i:'d21',c:'dairy',n:'Сир кисломолочний зерновий 2%',k:81,p:10.4,f:2.27,cb:4.76,fb:0,brk:1,na:308,sf:1.24,sug:0,source:'FDC 172182',excludes:['lactose']},
+  {i:'f30',c:'fat',n:'Авокадо',k:160,p:2,f:14.7,cb:8.53,fb:6.7,gb:[30,150],na:7,sf:2.13,sug:0,source:'FDC 171705'},
+  {i:'f31',c:'fat',n:'Фісташки',k:560,p:20.2,f:45.3,cb:27.2,fb:10.6,na:1,sf:5.91,sug:0,source:'FDC 170184',excludes:['nuts']},
+  {i:'f32',c:'fat',n:'Насіння чіа',k:486,p:16.5,f:30.7,cb:42.1,fb:34.4,brk:1,u:10,un:'ст. л.',na:16,sf:3.33,sug:0,source:'FDC 170554'},
+  {i:'f33',c:'fat',n:'Кунжут',k:573,p:17.7,f:49.7,cb:23.4,fb:11.8,u:10,un:'ст. л.',gb:[5,30],na:11,sf:6.96,sug:0,source:'FDC 170150'},
+  {i:'f34',c:'fat',n:'Сало',rare:1,k:812,p:2.92,f:88.7,cb:0,fb:0,gb:[10,50],sf:32.2,sug:0,source:'FDC 167811',excludes:['vegetarian']},
+  {i:'v41',c:'veg',n:'Томати у власному соку',k:16,p:0.79,f:0.25,cb:3.47,fb:1.9,na:115,sf:0.034,sug:0,source:'FDC 170051'},
+  {i:'r35',c:'fruit',n:'Гранат',k:83,p:1.67,f:1.17,cb:18.7,fb:4,na:3,sf:0.12,sug:0,source:'FDC 169134'},
+  {i:'r36',c:'fruit',n:'Ананас',k:50,p:0.54,f:0.12,cb:13.1,fb:1.4,brk:1,na:1,sf:0.009,sug:0,source:'FDC 169124'},
+  {i:'r37',c:'fruit',n:'Нектарин',k:44,p:1.06,f:0.32,cb:10.6,fb:1.7,brk:1,na:0,sf:0.025,sug:0,source:'FDC 169914'},
+  {i:'r38',c:'fruit',n:'Ожина',k:43,p:1.39,f:0.49,cb:9.61,fb:5.3,brk:1,na:1,sf:0.014,sug:0,source:'FDC 173946'}
+);
+/* Manufacturer labels, read 2026-12-16 (USDA has no matching product). */
+PRODUCTS.push(
+  {i:'d22',c:'dairy',n:'Айран 1%',k:29,p:1.4,f:1,cb:3.5,brk:1,sug:0,source:'Етикетка: айран «Гормолзавод №1» 1%, zakaz.ua',excludes:['lactose']},
+  {i:'d23',c:'dairy',n:'Пудинг протеїновий ванільний',k:76,p:10,f:1.5,cb:5.5,brk:1,u:200,un:'шт.',iw:1,gb:[100,200],na:48,sf:1,sug:4,source:'Етикетка: Ehrmann High Protein пудинг ваніль',excludes:['lactose']},
+  {i:'d24',c:'dairy',n:'Сирний десерт ванільний 7%',k:149,p:10.9,f:7,cb:11.8,brk:1,gb:[50,150],sug:5.5,source:'Етикетка: десерт «Наше» йогурт-ваніль 7%, zakaz.ua',excludes:['lactose']}
+);
+/* Dishes: values calculated from the listed ingredients and yield on 2026-12-16. */
+PRODUCTS.push(
+  {i:'m32',c:'carb',n:'Пельмені домашні',k:190,p:11.3,f:5.1,cb:24,dish:1,fb:1,maxPerWeek:2,rc:'Тісто: 350 г борошна, яйце, 150 мл води. Начинка: 250 г яловичого і 200 г свинячого фаршу, цибуля, 50 мл води. Варити 7–8 хв. Вихід ≈ 1,15 кг (≈ 60 шт.).',excludes:['vegetarian']},
+  {i:'m33',c:'veg',n:'Салат «Олів’є»',rare:1,k:161,p:4.8,f:12,cb:8.1,dish:1,fb:1.6,maxPerWeek:2,rc:'400 г вареної картоплі, 150 г моркви, 4 яйця, 250 г сосисок, 200 г солоних огірків, 200 г горошку, 150 г майонезу, трохи цибулі. Вихід ≈ 1,6 кг.',excludes:['vegetarian']},
+  {i:'m34',c:'protein',n:'Котлета домашня',k:222,p:15.5,f:14.7,cb:6.3,dish:1,fb:0.5,maxPerWeek:3,rc:'500 г яловичого фаршу, 60 г батона, намоченого в 80 мл молока, яйце, цибуля. Обсмажити на 20 г олії й довести під кришкою. Вихід ≈ 680 г (≈ 8 шт.).',excludes:['vegetarian']},
+  {i:'m35',c:'protein',n:'Курка запечена',k:219,p:25.4,f:12.7,cb:0.4,dish:1,fb:0,rc:'1 кг курячих стегон без шкіри, 1 ст. л. олії, часник, спеції. Запікати 40 хв при 200 °C. Вихід ≈ 750 г.',excludes:['vegetarian']},
+  {i:'m36',c:'protein',n:'Гуляш з яловичини',k:123,p:12.7,f:5.7,cb:4.1,dish:1,fb:0.8,rc:'600 г яловичини, 200 г цибулі, морква, 40 г томатної пасти, 1 ст. л. борошна, 20 г олії, 400 мл води. Тушкувати 1,5 год. Вихід ≈ 1,1 кг.',excludes:['vegetarian']},
+  {i:'m37',c:'veg',n:'Капусняк',k:34,p:2.3,f:1.2,cb:3.2,dish:1,fb:0.7,rc:'300 г свинини на 2,5 л води, 400 г квашеної капусти, 500 г картоплі, морква, цибуля, 20 г олії. Вихід ≈ 3,5 л.',excludes:['vegetarian']},
+  {i:'m38',c:'veg',n:'Гороховий суп',k:53,p:4,f:1.3,cb:6.4,dish:1,fb:1.2,rc:'250 г сухого гороху, 300 г свинини на 2,5 л води, 400 г картоплі, морква, цибуля, 15 г олії. Вихід ≈ 3,2 л.',excludes:['vegetarian']}
+);
 // A chocolate bar is packaging, not a serving constraint.
 for(const p of PRODUCTS) if(p.un==='плитка'){ delete p.iw; delete p.u; delete p.un; }
 
@@ -389,12 +436,19 @@ const BATCH_RECIPES = [
  [600,{p09:500,c04:50,p18:55,v20:80}],
  [1400,{v06:500,potato:200,v08:100,v20:100,f02:14}],
  [750,{v02:220,v01:180,v07:120,v20:55,f29:100,f14:50,f01:21}],
- [450,{p15:150,p18:110,v01:80,v02:75,v10:30,f01:14}]
+ [450,{p15:150,p18:110,v01:80,v02:75,v10:30,f01:14}],
+ [1150,{flour:350,p18:55,p33:250,p05:200,v20:100}],
+ [1600,{c11:400,v08:150,p18:220,p48:250,v27:200,v28:200,f22:150,v20:50}],
+ [680,{p33:500,c26:60,d05:80,p18:55,v20:100,f02:20}],
+ [750,{p37:1000,f02:15,v22:10}],
+ [1100,{p03:600,v20:200,v08:100,v34:40,flour:20,f02:20}],
+ [3500,{p05:300,v17:400,potato:500,v08:120,v20:100,f02:20}],
+ [3200,{c24:250,p05:300,potato:400,v08:100,v20:100,f02:15}]
 ];
 const FOOD_FAMILIES = [
- ['p18','p19','noodle'],['c11','c31','potato'],['v09','v37'],['v08','carrot'],
- ['c01','buck'],['c02','c03','c29','rice'],['v02','v39','v34','tomato'],
- ['p20','p21','p39','d06'],['d05','d15','d18'],['c10','c30','noodle'],
+ ['p18','p19','noodle'],['c11','c31','c34','potato'],['v09','v37'],['v08','carrot'],
+ ['c01','buck'],['c02','c03','c29','rice'],['v02','v39','v34','v41','tomato'],
+ ['p20','p21','p39','d06','d21'],['d05','d15','d18'],['c10','c30','c35','noodle'],
  ['vp07','c17'],['vp08','vp11','c18'],['vp09','c19'],['vp10','c24'],
  ['f08','f21'],['f03','f27'],['p03','p33']
 ];

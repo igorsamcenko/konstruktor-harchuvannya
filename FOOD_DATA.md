@@ -29,3 +29,39 @@ USDA FoodData Central SR Legacy reference values reviewed on 2026-12-01. Sodium 
 | `r01` | Raw apple with skin | [USDA FDC 171688](https://fdc.nal.usda.gov/food-details/171688/nutrients) | 1 | 0.028 | 0 |
 
 Each daily quality card reports how many nonzero portions use an estimated value for that metric. Explicit values on other legacy records can still be approximations. Brand-specific ingredients and cross-contact are outside the preset data. Built-in dietary exclusions are recorded on individual products and recipes under `excludes`.
+
+## Records added on 2026-12-16
+
+Values per 100 g were read on 2026-12-16. `cb` is carbohydrate by difference. Each record also carries its source in `source`.
+
+| Product ID | Food | Source |
+| --- | --- | --- |
+| `p43` | Tilapia, raw | [USDA FDC 175176](https://fdc.nal.usda.gov/food-details/175176/nutrients) |
+| `p44` | Rainbow trout, farmed, raw | [USDA FDC 173717](https://fdc.nal.usda.gov/food-details/173717/nutrients) |
+| `p45` | Shrimp, cooked | [USDA FDC 175180](https://fdc.nal.usda.gov/food-details/175180/nutrients) |
+| `p46` | Squid, raw | [USDA FDC 174223](https://fdc.nal.usda.gov/food-details/174223/nutrients) |
+| `p47` | Rabbit, domesticated, raw | [USDA FDC 172521](https://fdc.nal.usda.gov/food-details/172521/nutrients) |
+| `p48` | Frankfurter, meat | [USDA FDC 172968](https://fdc.nal.usda.gov/food-details/172968/nutrients) |
+| `c34` | Mashed potatoes with whole milk and butter | [USDA FDC 168555](https://fdc.nal.usda.gov/food-details/168555/nutrients) |
+| `c35` | Pasta, dry, enriched (vermicelli) | [USDA FDC 169736](https://fdc.nal.usda.gov/food-details/169736/nutrients) |
+| `c36` | Rice noodles, dry | [USDA FDC 169742](https://fdc.nal.usda.gov/food-details/169742/nutrients) |
+| `c37` | Soba noodles, dry | [USDA FDC 168906](https://fdc.nal.usda.gov/food-details/168906/nutrients) |
+| `c38` | Sweet potato, baked in skin | [USDA FDC 168483](https://fdc.nal.usda.gov/food-details/168483/nutrients) |
+| `c39` | Corn flakes (contains about 8 g sugars) | [USDA FDC 174648](https://fdc.nal.usda.gov/food-details/174648/nutrients) |
+| `c40` | Muesli (FAMILIA; total sugars 23.2 g, incl. dried fruit) | [USDA FDC 169076](https://fdc.nal.usda.gov/food-details/169076/nutrients) |
+| `d20` | Greek yogurt, plain, whole milk | [USDA FDC 171304](https://fdc.nal.usda.gov/food-details/171304/nutrients) |
+| `d21` | Cottage cheese, 2% milkfat | [USDA FDC 172182](https://fdc.nal.usda.gov/food-details/172182/nutrients) |
+| `f30` | Avocado, raw | [USDA FDC 171705](https://fdc.nal.usda.gov/food-details/171705/nutrients) |
+| `f31` | Pistachios, raw | [USDA FDC 170184](https://fdc.nal.usda.gov/food-details/170184/nutrients) |
+| `f32` | Chia seeds, dried | [USDA FDC 170554](https://fdc.nal.usda.gov/food-details/170554/nutrients) |
+| `f33` | Sesame seeds, whole | [USDA FDC 170150](https://fdc.nal.usda.gov/food-details/170150/nutrients) |
+| `f34` | Pork backfat, raw (sodium left to the salted-fat estimate) | [USDA FDC 167811](https://fdc.nal.usda.gov/food-details/167811/nutrients) |
+| `v41` | Tomatoes, canned in tomato juice | [USDA FDC 170051](https://fdc.nal.usda.gov/food-details/170051/nutrients) |
+| `r35` | Pomegranate, raw | [USDA FDC 169134](https://fdc.nal.usda.gov/food-details/169134/nutrients) |
+| `r36` | Pineapple, raw | [USDA FDC 169124](https://fdc.nal.usda.gov/food-details/169124/nutrients) |
+| `r37` | Nectarine, raw | [USDA FDC 169914](https://fdc.nal.usda.gov/food-details/169914/nutrients) |
+| `r38` | Blackberries, raw | [USDA FDC 173946](https://fdc.nal.usda.gov/food-details/173946/nutrients) |
+| `d22` | Ayran 1% | Manufacturer label, «Гормолзавод №1», via zakaz.ua |
+| `d23` | Vanilla protein pudding | Manufacturer label, Ehrmann High Protein |
+| `d24` | Vanilla curd dessert 7% | Manufacturer label, «Наше», via zakaz.ua |
+| `m32`–`m38` | Pelmeni, Olivier, meat patty, roast chicken, goulash, kapusniak, pea soup | Calculated from the recipe ingredients and yield; flour from [USDA FDC 168894](https://fdc.nal.usda.gov/food-details/168894/nutrients) |
