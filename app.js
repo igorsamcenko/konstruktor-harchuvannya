@@ -1637,7 +1637,8 @@ function swapAlternatives(day,mi,ci,limit=3){
       const score=Math.abs(delta)/60+Math.abs(protein)/20+Math.abs(density(p,'p')-density(current.p,'p'))*7
         +Math.abs(density(p,'f')-density(current.p,'f'))*4
         +Math.abs(density(p,'cb')-density(current.p,'cb'))*3
-        +(used.has(p.i)?0.18:0)+(p.dish!==current.p.dish?0.08:0);
+        +(used.has(p.i)?0.18:0)+(p.dish!==current.p.dish?0.08:0)
+        +(p.core?-0.06:0)+(p.rare?0.25:0);
       return {p,g,score,delta,protein,close};
      }).filter(x=>limit>3||x.close).sort((a,b)=>Number(b.close)-Number(a.close)||a.score-b.score || a.p.n.localeCompare(b.p.n)).slice(0,limit);
 }
@@ -1697,6 +1698,8 @@ function recommendedForSlot(day, mi, ci, limit=4){
       if(mealId==='b' && p.brk) score -= 0.25;
       if(p.oil && (mealId==='b' || mealId==='s1' || mealId==='s2')) score += 0.6;
       if(p.manualOnly) score += 0.25;
+      if(p.core) score -= 0.35;
+      if(p.rare) score += 0.6;
       if(t.kcal>=3300 && current.tpl.cat==='carb' && p.k>=200) score -= 0.3;
 
       let reason = 'збалансовано';
@@ -1711,7 +1714,8 @@ function recommendedForSlot(day, mi, ci, limit=4){
     .sort((a,b)=>a.score-b.score || a.p.n.localeCompare(b.p.n));
 
   const out = scored.slice(0, limit);
-  const dishCand = scored.find(x=>x.p.dish);
+  const mainMeal = mealId==='l' || mealId==='d';
+  const dishCand = scored.find(x=>x.p.dish && !x.p.rare && !(mainMeal && x.p.brk));
   if(dishCand && limit>=3 && !out.some(x=>x.p.dish)){
     out[out.length-1] = dishCand;
   }
@@ -3291,6 +3295,9 @@ function renderProductPickerOptions(revealSelected){
   const recIds = new Set(recs.map(r=>r.p.i));
 
   const regular = filtered.filter(p=>!p.dish && !recIds.has(p.i));
+  const staples = regular.filter(p=>p.core);
+  const others = regular.filter(p=>!p.core && !p.rare);
+  const occasional = regular.filter(p=>p.rare);
   const dishes = filtered.filter(p=>p.dish && !recIds.has(p.i));
   const macroLine = p => `<span class="product-macros">${pickerText('Б','P')} ${num1(p.p)} · ${pickerText('Ж','F')} ${num1(p.f)} · ${pickerText('В','C')} ${num1(p.cb)}</span>`;
   const recOptionHtml = rec => {
@@ -3312,7 +3319,9 @@ function renderProductPickerOptions(revealSelected){
     ? `<div class="product-group-title ${cls}">${label}</div>` + items.map(renderFn).join('')
     : '';
   const html = groupHtml(pickerText('★ Рекомендовано для цього прийому','★ Recommended for this meal'), recs, recOptionHtml, 'product-group-rec')
-    + groupHtml(pickerText('Продукти','Foods'), regular, optionHtml)
+    + groupHtml(pickerText('Основні','Staples'), staples, optionHtml)
+    + groupHtml(pickerText(staples.length?'Інші продукти':'Продукти',staples.length?'Other foods':'Foods'), others, optionHtml)
+    + groupHtml(pickerText('Іноді','Occasionally'), occasional, optionHtml)
     + groupHtml(pickerText('Готові страви (≈)','Prepared dishes (≈)'), dishes, optionHtml);
   productPickerList.innerHTML = html || '<div class="product-picker-empty">' + pickerText('Нічого не знайдено','No products found') + '</div>';
   if(revealSelected) requestAnimationFrame(()=>{

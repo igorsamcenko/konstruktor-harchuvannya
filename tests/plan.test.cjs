@@ -106,6 +106,31 @@ setImmediate(async()=>{
    assert.equal(state.profile.name,'PrivateName');
    restore();
  }`);
+ run(`{
+   /* Вікно вибору продуктів: основні продукти першими, рідкісні в кінці. */
+   const restore=(o=>()=>applyPortableState(JSON.parse(o)))(JSON.stringify(localSnapshot()));
+   for(const id of ['c01','c02','c04','c10','p01','p18'])assert(prodById(id).core,id);
+   for(const id of ['c26','c27','f22','m05'])assert(prodById(id).rare,id);
+   assert(!PRODUCTS.some(p=>p.core&&p.rare));
+   const plan=getPlan(),li=plan.findIndex(m=>m.id==='l');
+   const ci=MEAL_COMPS.l.findIndex(t=>t.cat==='carb');
+   for(let d=0;d<7;d++){
+     const day=calcDay(d),it=day.meals[li].items.find(x=>x.ci===ci);
+     const recs=recommendedForSlot(day,li,ci,4);
+     assert(recs.every(r=>!r.p.rare),'no occasional foods in lunch recommendations');
+     assert(recs.every(r=>!(r.p.dish&&r.p.brk)),'no breakfast dishes recommended for lunch');
+     assert(recs.some(r=>r.p.core),'lunch carb recommendations include a staple');
+   }
+   state.days[0][li][ci].prodId='c27';
+   openProductPicker({dataset:{m:String(li),c:String(ci),cat:'carb'},setAttribute(){},getBoundingClientRect:()=>({top:0,bottom:0,left:0,width:300}),isConnected:true});
+   const html=byId('productPickerList').innerHTML;
+   const pos=t=>html.indexOf('>'+t+'</div>');
+   assert(pos('Основні')>=0 && pos('Основні')<pos('Інші продукти') && pos('Інші продукти')<pos('Іноді'));
+   assert(html.indexOf('data-i="c01"')<html.indexOf('data-i="c27"'),'buckwheat is listed before crackers');
+   assert(html.indexOf('data-i="c27"')>pos('Іноді'),'crackers sit in the occasional group');
+   closeProductPicker(false);
+   restore();
+ }`);
  const link=await run("packStateToUrl(true)");
  ctx.location.hash=link.slice(link.indexOf('#'));
  assert.equal(await run('unpackStateFromHash()'),true);
