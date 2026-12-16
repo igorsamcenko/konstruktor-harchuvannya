@@ -20,8 +20,8 @@ assert(progressStart>0&&progressEnd>progressStart,'progress render source is dis
 const progressRender = app.slice(progressStart,progressEnd);
 const ids = [...documentHtml.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
 assert(documentHtml.includes('<link rel="stylesheet" href="./styles.css?v=55">') &&
-  documentHtml.includes('<script src="./food-data.js?v=57"></script>') &&
-  documentHtml.includes('<script src="./app.js?v=57"></script>') &&
+  documentHtml.includes('<script src="./food-data.js?v=58"></script>') &&
+  documentHtml.includes('<script src="./app.js?v=58"></script>') &&
   !/<script>/.test(documentHtml),
   'application CSS and JavaScript are externalized');
 assert(documentHtml.includes('Content-Security-Policy') && documentHtml.includes("script-src 'self'") &&

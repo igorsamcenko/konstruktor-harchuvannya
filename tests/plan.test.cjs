@@ -162,6 +162,36 @@ setImmediate(async()=>{
    }
    restore();
  }`);
+ run(`{
+   /* «Вирівняти БЖВ дня» береже основні продукти й не підставляє продукти з групи «Іноді». */
+   const restore=(o=>()=>applyPortableState(JSON.parse(o)))(JSON.stringify(localSnapshot()));
+   const goal=state.profile.goal;
+   let coreOut=0,rareIn=0,fits=0;
+   for(const g of ['loss','maintain','gain'])for(let rep=0;rep<3;rep++){
+     state.profile.goal=g;genWeek();
+     for(let d=0;d<7;d++){
+       const day=calcDay(d);
+       day.meals.forEach((m,mi)=>m.items.forEach(it=>{
+         const c=state.days[d][mi][it.ci];
+         if(Math.random()<0.5)c.customG=Math.round(it.g*(0.6+Math.random()*0.8));
+       }));
+       const res=fitSimpleDay(d);fits++;
+       for(const op of res.ops){
+         if(op.p.i===op.oldP.i)continue;
+         if(op.oldP.core&&!op.p.core)coreOut++;
+         if(op.p.rare)rareIn++;
+       }
+       assert(fitSimpleMaxDev(calcDay(d),calcTargets())<=0.10,'fitter still lands within 10% on day '+d);
+     }
+   }
+   assert(fits===63);
+   assert.equal(coreOut,0,'fitter does not swap a staple for a non-staple');
+   assert.equal(rareIn,0,'fitter never brings in occasional foods');
+   for(const cat of ['carb','protein','snackProtein','fat','sweet'])
+     assert(!simpleFitCandidates(cat,null,'l').some(p=>p.rare),'no occasional candidates for '+cat);
+   state.profile.goal=goal;
+   restore();
+ }`);
  const link=await run("packStateToUrl(true)");
  ctx.location.hash=link.slice(link.indexOf('#'));
  assert.equal(await run('unpackStateFromHash()'),true);

@@ -1248,7 +1248,9 @@ const SIMPLE_FIT_IDS = {
 };
 const SIMPLE_FIT_CATS = new Set(['fat','carb','protein','snackProtein','sweet']);
 function simpleFitCandidates(cat, keepId, mealId=null){
+  /* продукти з групи «Іноді» кнопка вирівнювання сама не підставляє */
   const allowed = selectList(cat, keepId).filter(p=>!p.dish&&!p.season&&!p.manualOnly
+    &&(!p.rare || p.i===keepId)
     &&(!p.veganOnly || state.profile.diet==='vegan' || p.i===keepId));
   const ids = SIMPLE_FIT_IDS[cat] || [];
   const picked = [];
@@ -1357,7 +1359,10 @@ function fitSimpleDay(di=state.activeDay){
           const kcal = it.g*it.p.k/100;
           const base = p.i===it.p.i ? it.g : kcal/Math.max(1,p.k)*100;
           /* щойно піднятий до норми продукт людина обрала сама — міняємо його лише за великого виграшу */
-          const swapPen = p.i===it.p.i ? 0 : raised.has(mi+':'+slotIdx) ? 0.03 : 0.0025;
+          /* основний продукт міняємо на неосновний лише за великого виграшу в БЖВ */
+          const swapPen = p.i===it.p.i ? 0
+            : raised.has(mi+':'+slotIdx) ? 0.03
+            : it.p.core && !p.core ? 0.02 : 0.0025;
           for(const g of simpleFitPortions(p,base,lo,hi,it.tpl.cat)){
             if(p.i===it.p.i && Math.abs(g-it.g)<0.5) continue;
             const test = cloneDay(state.days[di]);
