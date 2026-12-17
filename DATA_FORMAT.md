@@ -28,3 +28,7 @@ The simplified-view variant deliberately omits identifying, medical, and progres
 ## Current-week food diary
 
 Backups and opt-in local storage include a Monday day number in `week`, meal snapshots in `eaten`, percentages in `percent` keyed by day and meal, and up to 500 additional foods in `extras` as {di, id, g}. An older checked meal defaults to 100%. The app resets the diary on Monday. The copied report includes current-week totals by day when there are entries. Neither link variant includes diary records. Version 6 client links carry fixed portions and the issued calorie and macro targets.
+
+
+### Dish-plan client link v7
+A compact v7 client link uses the existing bounded hash transport. It carries `p` (goal/diet only), the client settings and effective exclusions in `s`, issued targets, the optional client-facing note, and `dp.days`/used `dp.recipes` (with selected custom food definitions only). It does not include the profile, pantry, search history, diary, or progress. The dish portions in the received plan are read-only. Diary entries are stored separately in the local draft using the week start and day/meal keys. Older v4–v6 links retain their existing view.

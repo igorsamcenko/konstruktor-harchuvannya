@@ -395,10 +395,12 @@ function applyPortableState(data,{compact=false,fromLink=false}={}){
   const settings=compact ? data?.s : data?.settings;
   const version=data?.v;
   if(!isRecord(profile) || !Object.keys(profile).some(key=>['name','sex','age','height','weight','goal'].includes(key)) || !isRecord(settings) ||
-    (compact ? (![4,5,6].includes(version) || !['c','p'].includes(data.m)) : (version!=null && ![1,2].includes(version))))
+    (compact ? (![4,5,6,7].includes(version) || !['c','p'].includes(data.m)) : (version!=null && ![1,2].includes(version))))
     throw new Error('Непідтримуваний формат програми харчування.');
   const clientLink=compact && data.m==='c';
   const legacyClientLink=clientLink && version===4;
+  const dishLink=clientLink&&version===7;
+  if(compact&&version===7&&(!dishLink||!isRecord(data.dp)||!Array.isArray(data.dp.days)||data.dp.days.length!==7))throw new Error('Непідтримуване меню зі страв.');
   if(clientLink && !legacyClientLink && (!Array.isArray(settings.excluded) || settings.excluded.length>500 ||
     settings.excluded.some(id=>typeof id!=='string' || !/^[A-Za-z0-9_-]{1,48}$/.test(id))))
     throw new Error('У клієнтському посиланні відсутній список виключень.');
@@ -431,7 +433,7 @@ function applyPortableState(data,{compact=false,fromLink=false}={}){
     }else if(clientLink){
       state.ui={mode:'client',locked:true,swapsDisabled:legacyClientLink};
     }
-    if((clientLink&&version===6) || (!compact&&state.ui.locked&&data.issued)){
+    if((clientLink&&version>=6) || (!compact&&state.ui.locked&&data.issued)){
       const x=data.issued;
       if(!x || !['kcal','prot','fat','carb','fib','realRate','dir'].every(k=>Number.isFinite(x[k])) ||
         x.kcal<1200 || x.kcal>8500 || x.prot<=0 || x.fat<=0 || x.carb<0 || x.fib<0 ||
@@ -445,11 +447,12 @@ function applyPortableState(data,{compact=false,fromLink=false}={}){
     state.days=sanitizeDays(rawDays);
     if(!compact && typeof dishPlanner!=='undefined')state.dishDraft=dishPlanner.sanitize(data.dishDraft??{mode:'pro'});
     if(compact && !clientLink && typeof dishPlanner!=='undefined')state.dishDraft=dishPlanner.sanitize({mode:'pro'});
+    if(dishLink)state.dishDraft=dishPlanner.sanitize({mode:'dishes',issued:true,days:data.dp.days,recipes:data.dp.recipes});
     if(!compact)restoreDiary(data);
     else if(clientLink){state.activeDay=weekday(); if(/^[a-zA-Z0-9_-]{1,80}$/.test(data.id||'')) state.planId=data.id;}
     if(clientLink && version===6 && state.days.flat(2).some(c=>!(c.customG>0)))
       throw new Error('Відсутня порція.');
-    if(clientLink && (!state.days.length || medicalSafety().blocked))
+    if(clientLink && ((!dishLink&&!state.days.length) || medicalSafety().blocked))
       throw new Error('Структура меню не відповідає налаштуванням програми.');
 
     const rawProducts=compact ? data.c : data.customProducts;
@@ -461,7 +464,7 @@ function applyPortableState(data,{compact=false,fromLink=false}={}){
       customProducts.push(product);
       products.set(product.i,product);
     }
-    if(clientLink) for(const day of state.days) for(const [mi,meal] of day.entries()){
+    if(clientLink&&!dishLink) for(const day of state.days) for(const [mi,meal] of day.entries()){
       const templates=MEAL_COMPS[getPlan()[mi].id];
       for(const [ci,component] of meal.entries()){
         const product=products.get(component.prodId);
@@ -1545,7 +1548,7 @@ function restoreDiary(data){
 }
 function foodAllowed(p,ex){
   if(ex.has(p.i))return false;
-  if(state.settings.strict && (p.custom || p.c==='sweet' || ['v18','v33','v36','c28','f22','vp11','p35','p36','p41','vp12','d13'].includes(p.i)))return false;
+  if(state.settings.strict && (p.custom || p.estimate || p.c==='sweet' || ['v18','v33','v36','c28','f22','vp11','p35','p36','p41','vp12','d13'].includes(p.i)))return false;
   if(!ex.size)return true;
   if(FOOD_ALIASES.get(p.i)?.some(id=>ex.has(id)))return false;
   if(p.i==='f22'&&ex.has('p18'))return false;
@@ -2468,7 +2471,7 @@ function addExtra(di,id,g){
   return true;
 }
 function diaryWeek(){
-  return state.days.map((_,di)=>({plan:calcDay(di).tot,actual:actualDay(di)}));
+  return typeof dishPlanner!=='undefined'&&dishPlanner.activeMode()?dishPlanner.diary():state.days.map((_,di)=>({plan:calcDay(di).tot,actual:actualDay(di)}));
 }
 function intakeMetrics(){
   return [['k',say('Ккал','kcal'),'--accent'],['p',say('Білки','Protein'),'--s-prot'],
@@ -2508,10 +2511,36 @@ function renderDiary(){
   if(byId('extraBox').open)fillDiaryFoods();
   if(byId('coachReport').open)byId('reportText').value=reportText();
 }
+function foodSearchKey(input){
+  return String(input??'').normalize('NFKC').toLocaleLowerCase().replace(/['’ʼ]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+}
+const FOOD_SEARCH_ALIASES={
+  f13:'сир сиру твердий сир cheese hard cheese',p20:'сир творог домашній сир сиру сиром кисломолочний сир',p21:'сир творог домашній сир сиру',
+  p18:'яйце яйцем яйцем варене варені яйця яйця омлет',p01:'курка курки курочкою куряче філе chicken breast',p07:'курка курки куряче',
+  p48:'ковбаса ковбасні вироби сосиска',c02:'рис білий рис сухий',c01:'гречка крупа суха',
+  rice:'варений рис рис варений готовий рис cooked rice',buck:'варена гречка гречка варена готова гречка cooked buckwheat'
+};
+function foodSearchRank(p,raw,label){
+  const q=foodSearchKey(raw);
+  if(!q)return 0;
+  const parts=q.split(' '), n=foodSearchKey(p.n), l=foodSearchKey(label), aliases=foodSearchKey(FOOD_SEARCH_ALIASES[p.i]);
+  const terms=(n+' '+l+' '+aliases).split(' ');
+  if(!parts.every(x=>terms.some(y=>y.includes(x))))return -1;
+  const matches=parts.reduce((sum,x)=>sum+(terms.includes(x)?8:terms.some(y=>y.startsWith(x))?2:0),0);
+  let score=matches+(n===q||l===q?35:n.startsWith(q+' ')?13:0)+(!p.dish?18:0);
+  if(aliases.split(' ').includes(q))score+=9;
+  if(q==='сир'&&p.i==='f13')score+=35;
+  if(q==='яйце'&&p.i==='p18')score+=35;
+  if(q==='курка'&&p.i==='p01')score+=30;
+  if(q==='ковбаса'&&p.i==='p48')score-=25;
+  return score;
+}
 function fillDiaryFoods(){
   const sel=byId('extraFood'),saved=sel.value;
-  sel.innerHTML=diaryFoods().sort((a,b)=>pickerProductName(a).localeCompare(pickerProductName(b)))
-    .map(p=>`<option value="${p.i}">${escHtml(pickerProductName(p))} · ${portionUnit(p)}</option>`).join('');
+  const q=byId('extraSearch').value;
+  sel.innerHTML=diaryFoods().map(p=>({p,n:foodSearchRank(p,q,pickerProductName(p))}))
+    .filter(x=>x.n>=0).sort((a,b)=>b.n-a.n||pickerProductName(a.p).localeCompare(pickerProductName(b.p)))
+    .map(({p})=>`<option value="${p.i}">${escHtml(pickerProductName(p))} · ${portionUnit(p)}</option>`).join('');
   if([...sel.options].some(o=>o.value===saved))sel.value=saved;
 }
 function dishName(m){
@@ -2541,7 +2570,16 @@ function dishName(m){
 const foldedMeals=new Set();
 function mealDone(di, mi){ return eatenAt(di,mi); }
 function renderDay(){
-  if(typeof dishPlanner!=='undefined')dishPlanner.render();
+  if(typeof dishPlanner!=='undefined'){
+    dishPlanner.render();
+    if(dishPlanner.activeMode()){
+      const note=byId('clientNote');
+      note.style.display=state.ui.locked&&state.note?'':'none';
+      note.textContent=state.ui.locked?state.note:'';
+      byId('diary').hidden=true;
+      return;
+    }
+  }
   const d = calcDay(state.activeDay);
   const t = d.targets;
   const cl = isClient();
@@ -3121,10 +3159,10 @@ function clientPayload(){
     issued:{kcal:t.kcal,prot:t.prot,fat:t.fat,carb:t.carb,fib:t.fib,dir:t.pace.dir,realRate:t.realRate},
     c:PRODUCTS.filter(p=>p.custom&&used.has(p.i))};
 }
-async function packStateToUrl(forClient){
+async function packStateToUrl(forClient, override=null){
   migrateSettings();
   sanitizeProfile();
-  const payload=forClient?clientPayload():{v:5,p:state.profile,s:state.settings,d:state.days,n:state.note||'',m:'p',c:PRODUCTS.filter(p=>p.custom)};
+  const payload=override??(forClient?clientPayload():{v:5,p:state.profile,s:state.settings,d:state.days,n:state.note||'',m:'p',c:PRODUCTS.filter(p=>p.custom)});
   const json = JSON.stringify(payload);
   let bytes, mode;
   if(typeof CompressionStream !== 'undefined'){
@@ -3183,6 +3221,7 @@ async function unpackStateFromHash(){
 }
 
 /* ============ ПОДІЇ ============ */
+byId('extraSearch').addEventListener('input',fillDiaryFoods);
 function bindSeg(id, cb){
   byId(id).addEventListener('click', e=>{
     const b = e.target.closest('button'); if(!b) return;
@@ -3253,7 +3292,27 @@ bindRateRange('sLossRate','sLossRateOut','lossRate');
 bindRateRange('sGainRate','sGainRateOut','gainRate');
 bindRange('sProtein','sProteinOut','proteinPerKg','');
 bindRange('sFatPct','sFatPctOut','fatPct','%');
-bindSeg('sMeals', v=>{ if(state.ui && state.ui.locked) return; rebuild(()=>{state.settings.meals=+v;state.settings.times=[];}); });
+function confirmDishMealChange(ids){
+  if(typeof dishPlanner==='undefined')return true;
+  const hidden=dishPlanner.inactiveMeals(ids);
+  if(!hidden.length)return true;
+  if(!confirm(say('Зміна прибере: ','This change removes: ')+hidden.join(', ')+
+    say('. Перенести їхні страви в інші прийоми й продовжити? Скасування залишить меню без змін.',
+        '. Move their dishes to the remaining meals and continue? Cancel keeps the menu unchanged.')))return false;
+  if(dishPlanner.transferInactive(ids))return true;
+  alert(say('Не вдалося перенести без зміни з’їдених прийомів або перевищення ліміту позицій. Меню не змінено.',
+    'Could not move dishes without modifying logged meals or exceeding the row limit. Nothing changed.'));
+  return false;
+}
+bindSeg('sMeals', v=>{
+  if(state.ui.locked)return;
+  const ids=MEAL_PLANS[+v].map(m=>m.id).concat(state.settings.sweetPct?['sw']:[]);
+  if(typeof dishPlanner!=='undefined'&&dishPlanner.activeMode()){
+    if(confirmDishMealChange(ids)){state.settings.meals=+v;state.settings.times=[];}
+    syncFormFromState();renderAll();return;
+  }
+  rebuild(()=>{state.settings.meals=+v;state.settings.times=[];});
+});
 byId('sWeekMode').addEventListener('change', e=>{
   if(state.ui && state.ui.locked) return;
   rebuild(()=>{state.settings.weekMode = e.target.value;});
@@ -3278,7 +3337,11 @@ byId('timeRow').addEventListener('input', e=>{
 });
 byId('sSweet').addEventListener('input', e=>{
   if(state.ui && state.ui.locked) return;
-  checkpoint();state.settings.sweetPct = +e.target.value;
+  const next=+e.target.value;
+  if(typeof dishPlanner!=='undefined'&&dishPlanner.activeMode()&&!confirmDishMealChange(MEAL_PLANS[state.settings.meals].map(m=>m.id).concat(next?['sw']:[]))){
+    e.target.value=state.settings.sweetPct;return;
+  }
+  checkpoint();state.settings.sweetPct = next;
   byId('sSweetOut').textContent = state.settings.sweetPct ? state.settings.sweetPct+'%' : 'вимк.';
   syncSweetSlot();          /* меню не перегенеровується — слот лише додається/зникає */
   renderTimeRow(); renderAll();
@@ -4152,7 +4215,7 @@ function reportText(){
   const waist=now.filter(x=>x.waist!=null).at(-1);
   if(waist)lines.push(say('Талія ','Waist ')+num1(waist.waist)+say(' см',' cm')+' · '+waist.d);
   if(ci)lines.push(say('Дотримання ','Adherence ')+ci.adherence+'% · '+say('голод ','hunger ')+ci.hunger+'/5 · '+say('енергія ','energy ')+ci.energy+'/5 · '+say('тренування ','training ')+ci.performance+'/5');
-  if(!planBlock()&&dayStructureMatchesPlan()){
+  if(!planBlock()&&((typeof dishPlanner!=='undefined'&&dishPlanner.activeMode())||dayStructureMatchesPlan())){
     const rows=diaryWeek();
     if(rows.some(r=>r.actual.count)){
       lines.push(say('Поточний тиждень · план / факт · ккал, білки, жири, вуглеводи (г)','This week · plan / actual · kcal, protein, fat, carbs (g)'));
@@ -4241,7 +4304,10 @@ function finishWizard(cancel){
         'New restrictions will replace logged meals and clear their checkmarks. Continue?')))return;
       fixExcludedInDays();
     }
-    if(wizard.fresh&&personal)state.activeDay=weekday();
+    if(wizard.fresh&&personal){
+      state.activeDay=weekday();
+      if(typeof dishPlanner!=='undefined'){dishPlanner.setMode('dishes');dishPlanner.initialize();}
+    }
   }
   document.body.dataset.screen=cancel&&wizard.fresh?'welcome':'menu';
   wizard=null;

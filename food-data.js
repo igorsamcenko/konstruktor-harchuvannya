@@ -470,6 +470,30 @@ const BATCH_RECIPES = [
  [3500,{p05:300,v17:400,potato:500,v08:120,v20:100,f02:20}],
  [3200,{c24:250,p05:300,potato:400,v08:100,v20:100,f02:15}]
 ];
+/* Everyday options are manual, not automatic menu defaults. Pack labels take precedence. */
+const EVERYDAY_FOODS = [
+ ['dpcoffee','Кава чорна без цукру','Black coffee, unsweetened','veg',1,0.12,0.02,0,0,[],true,1],
+ ['dptea','Чай без цукру','Unsweetened tea','veg',1,0,0,0.2,0,[],true,1],
+ ['dppasta','Макарони варені','Cooked pasta','carb',157,5.8,0.9,30.9,1.8,['gluten'],true],
+ ['dpwhitebread','Хліб білий','White bread','carb',266,8.8,3.3,49,2.7,['gluten','lactose','soy'],false,0,35],
+ ['dpbaguette','Багет','Baguette','carb',274,9,2,55,2.3,['gluten'],true,0,35],
+ ['dpgouda','Сир Гауда','Gouda','fat',356,24.9,27.4,2.2,0,['lactose']],
+ ['dpedam','Сир Едам','Edam','fat',357,25,28,1.4,0,['lactose']],
+ ['dpcheddar','Сир Чедер','Cheddar','fat',403,23,33,3.4,0,['lactose']],
+ ['dpparm','Сир Пармезан','Parmesan','fat',392,35.8,25.8,3.2,0,['lactose']],
+ ['dpcream','Крем-сир','Cream cheese','fat',350,6.2,34.4,5.5,0,['lactose']],
+ ['dpsausage','Ковбаса варена (типова)','Cooked sausage (typical)','protein',250,12,22,2,0,['vegetarian','lactose','gluten','soy','egg']],
+ ['dpsalami','Салямі (типова)','Salami (typical)','protein',400,22,34,2,0,['vegetarian','lactose','gluten','soy','egg']],
+ ['dpham','Шинка свиняча (типова)','Pork ham (typical)','protein',140,19,6,2,0,['vegetarian','lactose','gluten','soy','egg']],
+ ['dpbacon','Бекон смажений (типовий)','Fried bacon (typical)','protein',540,37,42,1,0,['vegetarian','lactose','gluten','soy','egg']],
+ ['dpketchup','Кетчуп (типовий)','Ketchup (typical)','veg',110,1.5,0.2,26,0.3,[],true],
+ ['dpmustard','Гірчиця столова (типова)','Prepared mustard (typical)','veg',66,4.4,4,5.8,3.3,[],true],
+ ['dpsoysauce','Соєвий соус (типовий)','Soy sauce (typical)','veg',53,8.1,0.6,4.9,0.8,['soy','gluten'],false,1],
+ ['dpfries','Картопля фрі (типова)','French fries (typical)','carb',312,3.4,15,41,3.8,['gluten'],true]
+];
+for(const [i,n,en,c,k,p,f,cb,fb,excludes,vegan,ml,u] of EVERYDAY_FOODS)
+  PRODUCTS.push({i,n,en,c,k,p,f,cb,fb,excludes,vegan:!!vegan,ml:!!ml,u,un:'скиб.',iw:!!u,manualOnly:1,estimate:true});
+for(const i of ['rice','buck'])PRODUCTS.push({...RECIPE_PANTRY[i],manualOnly:1,estimate:true});
 const FOOD_FAMILIES = [
  ['p18','p19','noodle'],['c11','c31','c34','potato'],['v09','v37'],['v08','carrot'],
  ['c01','buck'],['c02','c03','c29','rice'],['v02','v39','v34','v41','tomato'],

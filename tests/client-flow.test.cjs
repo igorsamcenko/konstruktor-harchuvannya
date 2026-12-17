@@ -107,6 +107,8 @@ async function main(){
     const portionsOfDay=()=>me.evaluate(()=>calcDay(state.activeDay).meals.map(m=>m.items.map(it=>[it.p.i,it.g])));
     await click('forMe');
     await next();await next();await next();
+    assert(await me.locator('#dishPlanner .dp-row').count()>=3,'wizard initializes the day');
+    await me.locator('#dpModesBox > summary').click();
     await me.locator('[data-dp-mode=pro]').click();
     const original=await portionsOfDay();
     await click('editProfile');
@@ -171,13 +173,14 @@ async function main(){
     assert(await dish.locator('#mealsWrap').isHidden());
     const day=()=>dish.evaluate(()=>state.dishDraft.days[state.activeDay]);
     const picker=dish.locator('#dpChoose');
+    await dish.evaluate(()=>{state.dishDraft.days[state.activeDay]={};dishPlanner.render();});
     await dish.locator('[data-dp=pick][data-mid=l]').click();
     await picker.locator('[name=query]').fill('філ');
-    assert(await picker.getByRole('button',{name:'Куряче філе',exact:true}).isVisible());
+    assert(await picker.locator('[data-dp-match=p01]').isVisible());
     await picker.locator('[name=query]').fill('zzyy-notfound');
     assert.match(await picker.locator('#dpSearchCount').innerText(),/Нічого не знайдено/);
     await picker.locator('[name=query]').fill('КУРКОЮ плов');
-    await picker.getByRole('button',{name:'Плов з куркою',exact:true}).click();
+    await picker.locator('[data-dp-match=m11]').click();
     assert.equal(await picker.locator('[name=food]').inputValue(),'m11');
     await picker.locator('[name=grams]').fill('350');
     await picker.locator('button[type=submit]').click();
@@ -185,9 +188,10 @@ async function main(){
     const kcal=await dish.evaluate(()=>prodById('m11').k);
     const expectPlov=await dish.evaluate(()=>Object.entries(prodById('m11').recipe.parts).reduce((x,[id,g])=>x+prodById(id).k*g,0)/1400);
     assert.equal(kcal,expectPlov);
-    assert.match(await dish.locator('.dp-balance').innerText(),new RegExp(String(Math.round(kcal*35)/10).replace('.','[.,]')));
+    assert.match(await dish.locator('.dp-day-intro').innerText(),new RegExp(String(Math.round(kcal*35)/10).replace('.','[.,]')));
     assert.match(await dish.locator('#dpShopping').innerText(),/Куряче філе/);
     await dish.locator('[data-dp=lock][data-mid=l]').check();
+    await dish.locator('#dpModesBox > summary').click();
     await dish.locator('[data-dp-mode=auto]').click();
     await dish.locator('[data-dp=fill]').click();
     const generated=await day();
@@ -195,7 +199,8 @@ async function main(){
     assert.deepEqual(generated.l,[{id:'m11',g:350,lock:true}]);
     await dish.locator('[data-dp=undo]').click();
     assert.equal((await day()).b?.length||0,0);
-    await dish.locator('[data-dp=recipe]').click();
+    await dish.locator('[data-dp=pick][data-mid=d]:not([data-index])').click();
+    await dish.locator('#dpNewRecipe').click();
     const recipe=dish.locator('#dpRecipeForm');
     await recipe.locator('[name=title]').fill('Домашня курка');
     await recipe.locator('[name=yieldG]').fill('160');
@@ -205,7 +210,8 @@ async function main(){
     const id=await dish.evaluate(()=>state.dishDraft.recipes[0]?.i);
     assert.match(id,/^dr-/);
     await dish.locator('[data-dp=pick][data-mid=d]:not([data-index])').click();
-    await picker.locator('[name=food]').selectOption(id);
+    await picker.locator('[name=query]').fill('Домашня курка');
+    await picker.locator('[data-dp-match='+id+']').click();
     await picker.locator('[name=grams]').fill('80');
     await picker.locator('button[type=submit]').click();
     assert.match(await dish.locator('.dp-row').last().innerText(),/110 ккал/);
@@ -217,13 +223,14 @@ async function main(){
     await dish.locator('[data-dp=pick][data-mid=b]:not([data-index])').click();
     assert.equal(await picker.locator('[name=food] option[value=m08]').count(),0);
     await dish.locator('#dpChooseCancel').click();
+    await dish.locator('[data-dp=fill]').click();
     const draftBefore=await day();
     assert(await dish.locator('.dp-suggestions li').count()>0);
     await dish.locator('[data-dp=dismiss]').click();
     assert.deepEqual(await day(),draftBefore);
     assert.equal(await dish.locator('.dp-suggestions li').count(),0);
-    await dish.locator('[data-dp=grams][data-mid=d]').fill('85');
-    await dish.locator('[data-dp=grams][data-mid=d]').blur();
+    await dish.locator('[data-dp=grams][data-mid=d]').first().fill('85');
+    await dish.locator('[data-dp=grams][data-mid=d]').first().blur();
     const adjusted=await day();
     assert(await dish.locator('.dp-suggestions li').count()>0);
     await dish.locator('[data-dp=apply]').first().click();
@@ -237,6 +244,7 @@ async function main(){
     await dish.locator('[data-dp=undo]').click();
     assert.deepEqual(await day(),adjusted);
 
+    await dish.locator('#dishPlanner .dp-day-intro details summary').click();
     assert(await dish.locator('[data-dp=simple]').isChecked());
     assert(await dish.locator('.dp-cart-impact[data-cart-added="0"]').count()>0);
     const beforeStock=await day();
@@ -250,17 +258,18 @@ async function main(){
     await stock.locator('[name=food]').selectOption('r02');
     await stock.locator('button[type=submit]').click();
     assert(await dish.locator('[data-dp-stock-remove=r02]').isVisible());
-    await dish.locator('[data-dp=simple]').uncheck();
+    await dish.locator('[data-dp=simple]').evaluate(e=>e.click());
     await dish.locator('#btnSaveBrowser').click();
     await dish.reload();
     assert(!await dish.locator('[data-dp=simple]').isChecked());
     assert(await dish.locator('#dpShopping [data-dp-stock=p01]').isChecked());
     assert(await dish.evaluate(()=>state.dishDraft.pantry.includes('r02')));
     assert.deepEqual(await day(),beforeStock);
-    await dish.locator('[data-dp=simple]').check();
+    await dish.locator('[data-dp=simple]').evaluate(e=>e.click());
     assert(await dish.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await dish.setViewportSize({width:320,height:800});
     assert(await dish.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await dish.locator('#dpModesBox').evaluate(e=>e.open=true);
     await dish.locator('[data-dp-mode=pro]').click();
     assert(await dish.locator('#mealsWrap').isVisible());
     assert.deepEqual(errors,[]);
@@ -320,6 +329,65 @@ async function main(){
     assert.deepEqual(errors,[]);
     console.log('Top-up: frozen screenshot scenario, two previews, limits, cart delta, atomic apply and undo passed');
     console.log('Dish modes, recipe math, fixed dish, generated menu, custom recipe, persistence and exclusions passed');
+    const src=await browser.newPage({viewport:{width:390,height:844}});
+    src.on('pageerror',e=>errors.push(e));
+    await src.addInitScript(()=>{
+      window.confirm=()=>true;
+      window.print=()=>{window.printRequested=true;};
+      window.alert=x=>{window.lastError=x;};
+      Object.defineProperty(navigator,'clipboard',{value:{writeText:async x=>{window.clip=x;}}});
+    });
+    await src.goto(url);await src.locator('#forMe').click();
+    for(let i=0;i<3;i++)await src.locator('#wizardNext').click();
+    await src.evaluate(()=>{
+      state.settings.meals=5;state.settings.sweetPct=0;
+      state.dishDraft.days=Array.from({length:7},()=>({b:[{id:'f13',g:30,lock:true}]}));
+      state.dishDraft.days[state.activeDay].s2=[{id:'c13',g:35,lock:true}];
+      dishPlanner.render();
+    });
+    await src.locator('[data-dp=pick][data-mid=b]:not([data-index])').click();
+    for(const [q,expected] of [['сир','f13'],['яйце','p18'],['курка','p01'],['рис варений','rice'],['кава з молоком','dp-coffee-milk'],['ковбаса','dpsausage']]){
+      await src.locator('#dpChoose [name=query]').fill(q);
+      assert.equal(await src.locator('#dpSearchList [data-dp-match]').first().getAttribute('data-dp-match'),expected,q);
+    }
+    await src.locator('#dpChoose [name=query]').fill('сир');
+    await src.locator('[data-dp-match=f13]').click();
+    assert.equal(await src.locator('#dpChoose [name=grams]').inputValue(),'30');
+    await src.locator('#dpChooseCancel').click();
+    assert.equal(await src.locator('[data-dp=topup], .dp-suggestions li').count(),0,'do not fill a largely empty day with snacks');
+    const sumBefore=await src.locator('.dp-macros b').first().innerText();
+    await src.locator('#sMeals [data-v="3"]').evaluate(e=>e.click());
+    assert.equal(await src.locator('.dp-macros b').first().innerText(),sumBefore,'moving snacks preserves energy');
+    assert.equal(await src.evaluate(()=>state.dishDraft.days[state.activeDay].s2.length),0);
+    await src.locator('[data-dp=done][data-mid=b]').click();
+    const sourceBefore=await src.evaluate(()=>dishPlanner.diary()[state.activeDay]);
+    assert(sourceBefore.actual.k>0&&sourceBefore.actual.k<=sourceBefore.plan.k);
+    await src.locator('[data-dp-print]').click();
+    assert(await src.evaluate(()=>window.printRequested));
+    assert.match(await src.locator('#printView').textContent(),/Сир твердий/);
+    await src.locator('[data-dp-share]').click();
+    const issued=await src.evaluate(()=>window.clip);
+    assert.match(issued,/#p=[cr]/);
+    const recipient=await browser.newPage({viewport:{width:390,height:844}});
+    recipient.on('pageerror',e=>errors.push(e));
+    await recipient.goto(issued);
+    assert(await recipient.locator('#dishPlanner').isVisible());
+    assert(await recipient.locator('#mealsWrap').isHidden());
+    assert.match(await recipient.locator('.dp-row').first().innerText(),/Сир твердий/);
+    assert.equal(await recipient.locator('.dp-macros b').first().innerText(),sumBefore);
+    assert.equal(await recipient.locator('[data-dp=pick]').count(),0,'issued portions must not be edited');
+    assert.equal(await recipient.evaluate(()=>dishPlanner.diary()[state.activeDay].actual.k),0,'private diary is not shared');
+    await recipient.locator('[data-dp=done][data-mid=b]').click();
+    assert.equal(await recipient.evaluate(()=>dishPlanner.diary()[state.activeDay].actual.k),sourceBefore.actual.k);
+    await recipient.locator('[data-dp=extra]').click();
+    await recipient.locator('#dpChoose [name=query]').fill('банан');
+    await recipient.locator('[data-dp-match=r02]').click();
+    await recipient.locator('#dpChoose [type=submit]').click();
+    assert(await recipient.evaluate(()=>dishPlanner.diary()[state.activeDay].actual.k>dishPlanner.diary()[state.activeDay].plan.k));
+    assert(await recipient.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(errors,[]);
+    console.log('Unified dish plan, snack move, aliases/default portions, print, client link and isolated food diary passed');
+
 
 
   } finally {

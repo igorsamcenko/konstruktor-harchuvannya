@@ -1195,3 +1195,20 @@ body[data-meal-planner]:not([data-meal-planner=pro]) :is(#dailyBrief,#step3>deta
 .dp-topup-grid h5{margin:.15rem 0 .55rem;font-size:1rem}
 .dp-topup-grid ul{padding-inline-start:1.2rem;margin:.35rem 0}
 .dp-topup-grid small{color:var(--ink-2)}
+
+.dp-day-intro { margin:.35rem 0 .85rem; }
+.dp-day-intro>h3 { margin:.35rem 0 .7rem; }
+.dp-more { margin:.45rem 0 .7rem; }
+.dp-more>summary { cursor:pointer; color:var(--ink-2); font-weight:600; }
+.dp-more>div { margin-top:.5rem; }
+.dp-search-list { display:grid; grid-template-columns:1fr; max-height:44dvh; overflow:auto; }
+.dp-search-option { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.4rem; }
+.dp-search-option button:first-child { width:100%; text-align:left; }
+.dp-search-option small { display:block; color:var(--ink-2); }
+.dp-search-option :is([data-dp-match], .dp-star)[aria-pressed="true"],
+#dpSearchFilters [aria-pressed="true"], [data-dp="done"][aria-pressed="true"] { border-color:var(--accent); font-weight:700; }
+#dpSelected:empty { display:none; }
+body[data-meal-planner]:not([data-meal-planner=pro]) #legacySwapStatus { display:none!important; }
+body[data-personal="true"]:not([data-meal-planner=pro]) .training-promo { display:none; }
+.dp-shopping { overflow-wrap:anywhere; }
+body[data-meal-planner]:not([data-meal-planner=pro]) #btnMode { display:none!important; }

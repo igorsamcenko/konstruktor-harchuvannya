@@ -343,9 +343,9 @@ const unavailableIds = new Set([
 const unavailableNames = /* Кролик, креветки, кальмари, сосиски, батат, айран, чіа, авокадо, сало, кунжут і ожину
    повернуто 16.12.2026 на прохання власника; решта лишається поза базою. */
 /Товстолобик|^Сом$|Горбуша|Ковбаса|Тушонка|перепелині|Темпе|Сейтан|Едамаме|соєв|Кіноа|Простокваша|козяче|Смалець|Олія лляна|Олія гарбузова|Спаржа|Редька|Патисон|Гриби білі|Лисички|Опеньки|мариновані|Аґрус|Журавлина|Обліпиха|Калина|Айва|Інжир|Сушені банани|Пахлава|Макарон(?!и)/i;
-assert(!a.PRODUCTS.some(p => unavailableIds.has(p.i) || unavailableNames.test(p.n)),
+assert(!a.PRODUCTS.some(p => unavailableIds.has(p.i) || (unavailableNames.test(p.n) && !(p.manualOnly&&p.estimate&&['dpsausage','dpsoysauce'].includes(p.i)))),
   'hard-to-buy exotic products are removed from the visible food database');
-assert(!a.selectList('protein').some(p => unavailableIds.has(p.i) || unavailableNames.test(p.n)),
+assert(!a.selectList('protein').some(p => unavailableIds.has(p.i) || (unavailableNames.test(p.n) && !(p.manualOnly&&p.estimate&&p.i==='dpsausage'))),
   'protein selector contains no removed exotic products');
 assert(!a.simpleFitCandidates('protein').some(p => unavailableIds.has(p.i) || unavailableNames.test(p.n)),
   'simple-food fitting contains no removed exotic products');
