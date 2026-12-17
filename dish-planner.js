@@ -587,6 +587,16 @@ const dishPlanner = (() => {
     const display=Number.isInteger(n)?n:Math.round(n*100)/100;
     return (shopping&&!Number.isInteger(n)?'≈ ':'')+display.toLocaleString(window.nutriLanguage==='en'?'en':'uk')+' '+u.label;
   };
+  // Keep the numeric serving separate from its preparation basis in meal rows.
+  const menuPortion=(p,g)=>{
+    const text=portionText(p,g), detail=basis(p);
+    const hasDetail=detail&&text.endsWith(detail);
+    const amount=hasDetail?text.slice(0,-detail.length):text;
+    const caption=p?.raw?tr('сира вага','raw weight'):
+      p?.dry?tr('суха вага','dry weight'):tr('готова страва','cooked dish');
+    return '<small class="dp-portion"><b>'+escape(amount)+'</b>'+
+      (hasDetail?' <span class="dp-portion-basis">'+escape(caption)+'</span>':'')+'</small>';
+  };
   const portionExact=(p,g)=>{const s=portionText(p,g,true),exact=gramsHtml(p,g);return s===exact?s:s+' ('+exact+')';};
   const buyPortion=(p,g)=>p.i==='p18'?Math.max(1,Math.ceil(g/55-1e-9))+' '+tr('шт.','pcs'):portionExact(p,g);
   function pickerQuantity(p,g=null){
@@ -866,7 +876,7 @@ const dishPlanner = (() => {
         const menu=rs.map((r,n)=>{
           const x=item(r),p=get(r.id),key=m.id+':'+n;
           return '<div class="dp-row"><details class="dp-food-info" data-dp-row-key="'+key+'" '+(openFoods.has(key)?'open':'')+'><summary><span>'+
-            escape(p?name(p):tr('Недоступна позиція','Unavailable item'))+'</span> <small>'+portionText(p,r.g)+'</small></summary>'+
+            escape(p?name(p):tr('Недоступна позиція','Unavailable item'))+'</span> '+menuPortion(p,r.g)+'</summary>'+
             (x?'<p class="hint">'+gramsHtml(p,r.g)+' · '+fmtN(x.tot.k)+tr(' ккал · Б ',' kcal · P ')+fmtN(x.tot.p)+tr(' г · Ж ',' g · F ')+fmtN(x.tot.f)+tr(' г · В ',' g · C ')+fmtN(x.tot.cb)+tr(' г',' g')+'</p>':'<p class="hint">'+tr('Не враховано. Замініть або видаліть.','Not counted. Replace or remove.')+'</p>')+
             (x?.recipe?recipeHtml(x.recipe,r.g,x.p):'')+'</details></div>';
         }).join('');

@@ -1284,11 +1284,30 @@ body[data-personal="true"]:not([data-meal-planner="pro"]) #dpSettingsLink { disp
 .dp-meal-items .dp-row:has(details[open]) {
   border-color:color-mix(in srgb,var(--meal-line) 65%,var(--field));
 }
-.dp-meal-items .dp-food-info>summary { padding:.45rem .56rem; }
-.dp-meal-items .dp-food-info>summary small {
-  justify-self:end; max-width:100%; padding:.15rem .33rem;
-  border:1px solid var(--frame); border-radius:6px; background:var(--surface);
-  font-variant-numeric:tabular-nums;
+.dp-meal-items .dp-food-info>summary { padding:.45rem .56rem; grid-template-columns:.55rem minmax(0,1fr) clamp(4.25rem,22%,5.5rem); }
+.dp-meal-items .dp-food-info>summary>span {
+  font-size:1rem; font-weight:650; line-height:1.3;
+}
+.dp-meal-items .dp-food-info>summary .dp-portion {
+  align-self:center; min-width:0; text-align:end; padding-inline-start:.32rem;
+  border-inline-start:1px solid var(--frame); font-variant-numeric:tabular-nums;
+}
+.dp-portion b { display:block; color:var(--ink); font-size:.96rem; font-weight:750; line-height:1.25; }
+.dp-meal-items .dp-food-info>summary .dp-portion-basis {
+  display:block; margin-top:.13rem; color:var(--ink-2); font-size:.71rem; font-weight:500; line-height:1.15;
+}
+/* Keep full hit areas, but let the food and quantities lead visually. */
+.dp-meal-actions .btn[data-dp="done"] {
+  background:var(--accent-soft); border-color:var(--frame); color:var(--accent-dark); font-weight:650;
+}
+.dp-meal-actions .btn[data-dp="done"][aria-pressed="true"] {
+  background:var(--produce-soft); border-color:var(--produce); color:var(--produce-dark);
+}
+.dp-meal-actions .btn:is([data-dp="pick"],[data-dp="actions"]) {
+  background:transparent; border-color:transparent; color:var(--ink-2); font-weight:550;
+}
+.dp-meal-actions .btn:is([data-dp="pick"],[data-dp="actions"]):is(:hover,:focus-visible,[aria-expanded="true"]) {
+  background:var(--field); border-color:var(--frame); color:var(--ink);
 }
 .dp-meal-items .dp-food-info>p,
 .dp-meal-items .dp-food-info>.dp-recipe { margin:.15rem .56rem .5rem; }

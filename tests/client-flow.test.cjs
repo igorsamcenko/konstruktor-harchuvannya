@@ -473,6 +473,39 @@ async function main(){
       assert.match(await bCard.locator('.dp-meal-kcal').textContent(),/ккал/);
       assert(await b68.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),theme+': 320px fit');
     }
+    await b68.evaluate(()=>{
+      state.dishDraft.days[state.activeDay]={
+        b:[{id:'dp-eggs-whole',g:165},{id:'d02',g:230}],
+        l:[{id:'m28',g:340},{id:'p01',g:180},{id:'c02',g:75}]
+      };
+      dishPlanner.render();
+    });
+    const lunch=b68.locator('[data-dp-card=l]');
+    assert.deepEqual(await lunch.locator('.dp-portion b').allTextContents(),['340 г','180 г','75 г']);
+    assert.deepEqual(await lunch.locator('.dp-portion-basis').allTextContents(),['готова страва','сира вага','суха вага']);
+    assert.deepEqual(await bCard.locator('.dp-portion b').allTextContents(),['3 шт.','230 г']);
+    assert.equal(await bCard.locator('.dp-portion-basis').count(),0);
+    for(const [width,root] of [[320,''],[390,''],[320,'20px']]){
+      await b68.setViewportSize({width,height:800});
+      const layout=await b68.evaluate(root=>{
+        document.documentElement.style.fontSize=root;
+        const portion=[...document.querySelectorAll('[data-dp-card=l] .dp-portion')];
+        const bounds=portion.map(e=>{
+          const b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.right)];
+        });
+        return {scroll:document.documentElement.scrollWidth,bounds};
+      },root);
+      assert.equal(layout.scroll,width,'narrow or enlarged text fits without sideways scrolling');
+      assert(layout.bounds.every(b=>b[0]===layout.bounds[0][0]&&b[1]===layout.bounds[0][1]),'portion column aligns with long labels');
+    }
+    await b68.evaluate(()=>{document.documentElement.style.fontSize='';document.documentElement.dataset.theme='dark';});
+    await b68.setViewportSize({width:390,height:800});
+    if(process.env.NUTRI_VISUAL_PATH)await b68.locator('.dp-meals').screenshot({path:process.env.NUTRI_VISUAL_PATH});
+    await lunch.locator('.dp-food-info summary').first().focus();
+    await b68.keyboard.press('Enter');
+    assert(await lunch.locator('.dp-food-info').first().evaluate(e=>e.open),'food details still open with keyboard');
+    assert.deepEqual(errors,[]);
+    console.log('v72: aligned portions, purchased units and three bases, larger text, keyboard and mobile layout passed');
     const weekly=await browser.newPage({viewport:{width:320,height:820}});
     weekly.on('pageerror',e=>errors.push(e));
     await weekly.addInitScript(()=>{
