@@ -569,6 +569,38 @@ async function main(){
     assert.deepEqual(errors,[]);
     console.log('v69: real week modes, batch reuse and whole-unit shopping in app, copy and print passed');
     console.log('Unified dish plan, snack move, aliases/default portions, print, client link and isolated food diary passed');
+    const v73=await browser.newPage({viewport:{width:390,height:844}});
+    v73.on('pageerror',e=>errors.push(e));
+    await v73.addInitScript(()=>{window.confirm=()=>true;});
+    await v73.goto(url);await v73.locator('#forMe').click();
+    for(let i=0;i<3;i++)await v73.locator('#wizardNext').click();
+    await v73.locator('[data-dp=week]').click();
+    assert.equal(await v73.locator('.dp-retarget').count(),0,'no recalculation offer while targets are unchanged');
+    assert.equal(await v73.locator('.dp-day-intro .dp-status').getAttribute('data-level'),'green');
+    await v73.locator('[data-dp=done][data-mid=b]').click();
+    const loss73=await v73.evaluate(()=>({t:calcTargets().kcal,di:state.activeDay,days:JSON.parse(JSON.stringify(state.dishDraft.days)),eaten:JSON.parse(JSON.stringify(state.dishDraft.eaten))}));
+    await v73.locator('#fGoal .goal[data-v=gain]').evaluate(e=>e.click());
+    assert(await v73.locator('.dp-retarget').isVisible(),'goal change offers to recalculate the menu');
+    assert.deepEqual(await v73.evaluate(()=>state.dishDraft.days),loss73.days,'nothing changes before the choice');
+    await v73.locator('[data-dp=retarget]').click();
+    const gain73=await v73.evaluate(()=>({t:calcTargets().kcal,plan:dishPlanner.diary().map(d=>d.plan.k),days:state.dishDraft.days,eaten:state.dishDraft.eaten}));
+    assert(gain73.t>loss73.t*1.2);
+    assert(gain73.plan.every(k=>k>=0.88*gain73.t&&k<=1.06*gain73.t),'recalculated days follow the new target: '+gain73.plan.map(Math.round));
+    assert.deepEqual(gain73.days[loss73.di].b,loss73.days[loss73.di].b,'an eaten meal keeps its servings');
+    assert.deepEqual(gain73.eaten,loss73.eaten,'the diary is kept');
+    assert.equal(await v73.locator('.dp-retarget').count(),0);
+    await v73.locator('[data-dp=undo]').click();
+    assert.deepEqual(await v73.evaluate(()=>state.dishDraft.days),loss73.days,'undo restores the previous servings');
+    assert(await v73.locator('.dp-retarget').isVisible(),'undo brings the offer back');
+    await v73.locator('[data-dp=retarget-keep]').click();
+    assert.equal(await v73.locator('.dp-retarget').count(),0);
+    assert.deepEqual(await v73.evaluate(()=>state.dishDraft.days),loss73.days,'keeping the menu changes nothing');
+    await v73.evaluate(()=>{state.dishDraft.days[(state.activeDay+1)%7].b=[];dishPlanner.render();});
+    await v73.locator('.dp-export summary').click();
+    assert.equal(await v73.locator('.dp-export .dp-status').getAttribute('data-level'),'red','an empty meal marks the week incomplete');
+    assert(await v73.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(errors,[]);
+    console.log('v73: target change recalculation offer, kept diary, undo and menu status passed');
 
 
 

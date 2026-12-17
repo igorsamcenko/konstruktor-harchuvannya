@@ -1314,3 +1314,11 @@ body[data-personal="true"]:not([data-meal-planner="pro"]) #dpSettingsLink { disp
 @media (forced-colors:active) {
   .dp-meal-items .dp-row { border-color:CanvasText; }
 }
+/* v73: стан меню й перерахунок після зміни норми */
+.dp-status{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;margin:8px 0 0;color:var(--ink-2);font-size:14px;line-height:1.45}
+.dp-status b{color:var(--ink)}
+.dp-status-dot{flex:none;align-self:center;width:10px;height:10px;border-radius:50%;background:var(--good)}
+.dp-status[data-level="yellow"] .dp-status-dot{background:var(--warn)}
+.dp-status[data-level="red"] .dp-status-dot{background:var(--critical)}
+.dp-retarget{margin:10px 0}
+.dp-retarget p{margin:0 0 6px}
