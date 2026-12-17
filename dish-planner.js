@@ -395,7 +395,9 @@ const dishPlanner = (() => {
       const need=cartParts({id,g:100},sample).map(([key])=>key).filter(key=>!stocked.has(key));
       if(need.length>1)continue;
       const [usualMin,usualMax]=rawBounds(p);
-      const hi=p.oil?Math.min(15,usualMax):p.dish?Math.min(420,usualMax):p.dry?Math.min(100,usualMax):Math.min(240,usualMax);
+      const sliced=p.u&&(p.un==='скиб.'||p.un==='шт.')&&p.c==='carb';
+      const hi=p.oil?Math.min(15,usualMax):p.c==='fat'&&p.k>=400?Math.min(45,usualMax):
+        sliced?Math.min(3*p.u,usualMax):p.dish?Math.min(420,usualMax):p.dry?Math.min(100,usualMax):Math.min(240,usualMax);
       const lo=p.oil?5:Math.min(hi,usualMin);
       const fits={k:allowed.k-before.k,p:allowed.p-before.p,f:allowed.f-before.f,cb:allowed.cb-before.cb};
       const byMacro=Math.min(hi,...['k','p','f','cb'].map(k=>sample.tot[k]>0?100*fits[k]/sample.tot[k]:Infinity));
@@ -417,7 +419,7 @@ const dishPlanner = (() => {
     let beam=[start];
     const best=[null,null];
     const keyOf=x=>x.list.map(a=>a.row.id+':'+a.row.g).sort().join('|');
-    for(let depth=1;depth<=(gap>=420?3:2);depth++){
+    for(let depth=1;depth<=(gap>=750?4:gap>=420?3:2);depth++){
       const next=[new Map(),new Map()];
       for(const node of beam)for(const p of picks){
         if(node.list.some(q=>q.row.id===p.row.id||(q.p.oil&&p.p.oil)))continue;
@@ -446,10 +448,15 @@ const dishPlanner = (() => {
       const room=new Map(meals.map(m=>[m.id,14-rows(day,m.id).length]));
       const plannedAdds=[];
       for(const a of x.list.slice().sort((a,b)=>b.n.k-a.n.k)){
-        const preferred=a.p.oil||a.p.raw||a.p.dry?['d','l','b']:['s1','s2','b','d','l'];
-        const targetMeal=meals.filter(m=>room.get(m.id)>0).sort((a,b)=>
-          (gap>=420?Number(plannedAdds.some(e=>e.mid===a.id))-Number(plannedAdds.some(e=>e.mid===b.id)):0)
-          +0.1*(preferred.indexOf(a.id)<0?5:preferred.indexOf(a.id))-0.1*(preferred.indexOf(b.id)<0?5:preferred.indexOf(b.id)))[0];
+        const main=(a.p.dish&&!a.p.brk&&a.p.meal!=='s'&&a.p.meal!=='b')||a.p.oil||a.p.raw||a.p.dry;
+        const preferred=main?['d','l','b']:['s1','s2','b','d','l'];
+        const savory=m=>[...rows(day,m.id),...plannedAdds.filter(e=>e.mid===m.id).map(e=>e.row)].some(r=>{
+          const p=get(r.id);return p&&(['c01','c02','c03','c10','c11'].includes(p.i)||
+            p.raw||p.c==='veg'||(p.dish&&!p.brk&&p.meal!=='s'&&p.meal!=='b'));
+        });
+        const penalty=m=>(a.p.oil&&!savory(m)?2:0)+(gap>=420&&plannedAdds.some(e=>e.mid===m.id)?1:0)
+          +0.1*(preferred.indexOf(m.id)<0?5:preferred.indexOf(m.id));
+        const targetMeal=meals.filter(m=>room.get(m.id)>0).sort((a,b)=>penalty(a)-penalty(b))[0];
         if(!targetMeal)return null;
         room.set(targetMeal.id,room.get(targetMeal.id)-1);
         plannedAdds.push({mid:targetMeal.id,row:a.row,p:a.p});
@@ -478,7 +485,7 @@ const dishPlanner = (() => {
           const rest=Math.round(t.kcal-x.after.k);
           return '<article class="dp-card" data-dp-topup="'+i+'"><h5>'+title+'</h5><ul>'+
             x.entries.map(({mid,row,p})=>'<li><b>'+escape(name(p))+' · '+gramsHtml(p,row.g)+'</b> <small>· '+
-              escape(getPlan().find(m=>m.id===mid).name)+'</small></li>').join('')+
+              escape(getPlan().find(m=>m.id===mid).name)+(p.oil?tr(' · до страви',' · add to food'):'')+'</small></li>').join('')+
             '</ul>'+cartBadge(x)+'<p><b>'+tr('Після додавання','After adding')+'</b></p>'+nutrientHtml(x.after,t)+
             '<p class="hint">'+(rest>0?tr('Ще залишиться: ','Still short by: ')+rest+tr(' ккал',' kcal'):
               rest<0?tr('На ','By ')+(-rest)+tr(' ккал вище орієнтира',' kcal above target'):tr('На цілі за калоріями','On the energy target'))+'</p>'+
