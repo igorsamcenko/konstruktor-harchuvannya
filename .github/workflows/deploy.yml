@@ -1,0 +1,71 @@
+name: Deploy to Pages
+
+# Публікує сайт з main лише після того, як пройдуть scripts/check.sh і браузерний тест.
+# Працює, коли в Settings → Pages джерело публікації = "GitHub Actions".
+# Поки там стоїть "Deploy from a branch", крок публікації пропускається,
+# а сайт і далі оновлюється з гілки, як раніше.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bash scripts/check.sh
+
+  client-browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock playwright@1.58.2
+      - run: node tests/client-flow.test.cjs
+        env:
+          NUTRI_BROWSER_CHANNEL: chrome
+
+  deploy:
+    needs: [check, client-browser]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check Pages source
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          type=$(gh api "repos/${{ github.repository }}/pages" --jq .build_type 2>/dev/null || echo unknown)
+          echo "build_type=$type"
+          echo "type=$type" >> "$GITHUB_OUTPUT"
+          if [ "$type" != "workflow" ]; then
+            echo "::notice::Pages source is '$type', not GitHub Actions. Skipping publish; the site still updates from the branch."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.source.outputs.type == 'workflow'
+      - uses: actions/configure-pages@v5
+        if: steps.source.outputs.type == 'workflow'
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.source.outputs.type == 'workflow'
+        with:
+          path: .
+      - id: deployment
+        if: steps.source.outputs.type == 'workflow'
+        uses: actions/deploy-pages@v5
