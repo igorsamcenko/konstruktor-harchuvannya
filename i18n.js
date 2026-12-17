@@ -252,6 +252,7 @@ function scheduleWalk(){
 function setLanguage(lang,persist=true){
   language=lang==='en'?'en':'uk';window.nutriLanguage=language;document.documentElement.lang=language;
   if(persist)try{localStorage.setItem(LANG_KEY,language)}catch(e){}
+  if(typeof dishPlanner!=='undefined')dishPlanner.render();
   walk();
 }
 window.nutriT=(uk,en)=>language==='en'?en:uk;

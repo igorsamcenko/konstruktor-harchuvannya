@@ -19,11 +19,12 @@ const progressEnd = app.indexOf('/* ============ ВИКЛЮЧЕННЯ: РЕНД�
 assert(progressStart>0&&progressEnd>progressStart,'progress render source is discoverable');
 const progressRender = app.slice(progressStart,progressEnd);
 const ids = [...documentHtml.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
-assert(documentHtml.includes('<link rel="stylesheet" href="./styles.css?v=63">') &&
-  documentHtml.includes('<script src="./food-data.js?v=63"></script>') &&
-  documentHtml.includes('<script src="./app.js?v=63"></script>') &&
-  !/<script>/.test(documentHtml),
-  'application CSS and JavaScript are externalized');
+const cache=readRepo('sw.js');
+for(const asset of ['styles.css','food-data.js','dish-planner.js','app.js','i18n.js']){
+  const versioned=[...documentHtml.matchAll(/(?:href|src)="(\.\/[^"]+)"/g)].map(m=>m[1]).find(url=>url.startsWith('./'+asset+'?v='));
+  assert(versioned && cache.includes(versioned),'external and cached asset: '+asset);
+}
+assert(!/<script>/.test(documentHtml),'no inline application script');
 assert(documentHtml.includes('Content-Security-Policy') && documentHtml.includes("script-src 'self'") &&
   !documentHtml.includes("script-src 'self' 'unsafe-inline'"),
   'CSP blocks inline JavaScript and restricts application scripts to this origin');

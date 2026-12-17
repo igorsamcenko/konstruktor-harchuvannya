@@ -405,6 +405,31 @@ const KITCHEN = {
   rice:['Рис варений','Cooked rice'], tomato:['Томати у власному соку','Canned tomatoes'],
   vinegar:['Оцет','Vinegar'], sweetener:['Підсолоджувач','Sweetener']
 };
+/* Generic per-100 g estimates for pantry-only ingredients (USDA SR Legacy
+   equivalents); sweetener here is the noncaloric recipe assumption. */
+const RECIPE_PANTRY = Object.fromEntries(Object.entries({
+  flour:[364,10.33,0.98,76.31,2.7,'carb',1],
+  sugar:[387,0,0,99.98,0,'sweet'],
+  potato:[77,2.05,0.09,17.49,2.1,'carb',0,1],
+  carrot:[35,0.76,0.18,8.22,3,'veg'],
+  noodle:[384,14.16,4.44,71.27,3.3,'carb',1],
+  buck:[92,3.38,0.62,19.94,2.7,'carb'],
+  rice:[130,2.69,0.28,28.17,0.4,'carb'],
+  tomato:[21,0.85,0.13,4.53,1.1,'veg'],
+  vinegar:[21,0,0,0.93,0,'veg'],
+  sweetener:[0,0,0,0,0,'veg']
+}).map(([i,[k,p,f,cb,fb,c,dry,raw]])=>[i,{i,n:KITCHEN[i][0],en:KITCHEN[i][1],excludes:[...KITCHEN[i].slice(2),...(i==='noodle'?['nonVegan']:[])],vegan:i!=='noodle',k,p,f,cb,fb,c,dry,raw}]));
+function recipeValues(recipe, lookup){
+  const fields=['k','p','f','cb','fb'];
+  if(!recipe?.yieldG||!recipe.parts)return null;
+  const per100=Object.fromEntries(fields.map(k=>[k,0]));
+  for(const [id,g] of Object.entries(recipe.parts)){
+    const ingredient=lookup(id);
+    if(!ingredient||!Number.isFinite(g)||g<=0||fields.slice(0,4).some(k=>!Number.isFinite(ingredient[k])))return null;
+    for(const k of fields)per100[k]+=(ingredient[k]||0)*g/recipe.yieldG;
+  }
+  return per100;
+}
 const BATCH_RECIPES = [
  [3500,{p03:300,potato:400,v03:400,v37:250,v34:50,v08:120,v20:100,vinegar:5}],
  [3000,{potato:400,v03:400,v37:250,v34:50,v08:120,v20:100,f02:28,vinegar:5}],
@@ -483,6 +508,9 @@ for(const [index,[yieldG,parts]] of BATCH_RECIPES.entries()){
   dish.recipe={yieldG,parts};
   const tags=Object.keys(parts).flatMap(id=>PRODUCTS.find(p=>p.i===id)?.excludes||KITCHEN[id]?.slice(2)||[]);
   dish.excludes=[...new Set([...(dish.excludes||[]),...tags])];
+  const values=recipeValues(dish.recipe,id=>PRODUCTS.find(p=>p.i===id)||RECIPE_PANTRY[id]);
+  if(values)Object.assign(dish,values);
+
 }
 
 /* Фільтри охоплюють і типовий склад, і можливі домішки або іншу рецептуру.

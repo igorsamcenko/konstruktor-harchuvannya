@@ -1148,3 +1148,32 @@
     .hdr-tools{flex-wrap:wrap}
   }
 }
+
+/* Dish planner leaves the issued client and legacy editor intact. */
+.dp-modes,.dp-actions,.dp-heading,.dp-controls{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.dp-modes{margin:0 0 1rem}
+.dp-modes [aria-pressed=true]{background:#176365;color:#fff;border-color:#176365}
+.dp-top,.dp-meals{display:grid;gap:.8rem;margin:1rem 0}
+.dp-meals{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.dp-card,.dp-suggestions li{border:1px solid rgba(122,142,145,.45);border-radius:12px;padding:.9rem;min-width:0;overflow-wrap:anywhere}
+.dp-heading{justify-content:space-between}.dp-heading h4,.dp-top h3,.dp-balance h4{margin:.25rem 0 .6rem}
+.dp-row{padding:.6rem 0;border-top:1px solid rgba(122,142,145,.35)}
+.dp-row .hint,.dp-suggestions p{margin:.3rem 0}
+.dp-controls{padding:.35rem 0}
+.dp-controls input[type=number]{width:5.2rem}
+.dp-controls label,.dp-dialog form>label{max-width:100%}
+.dp-macros{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:.65rem;margin:.7rem 0}
+.dp-macros dt{font-size:.82rem}.dp-macros dd{margin:0;font-size:.9rem}
+.dp-recipe ul,.dp-shopping{list-style:none;padding:0;margin:.55rem 0}
+.dp-shopping li{display:flex;justify-content:space-between;gap:.55rem;border-bottom:1px solid rgba(122,142,145,.35);padding:.45rem 0}
+.dp-shopping li b{flex-shrink:0}
+.dp-suggestions{display:grid;gap:.55rem;list-style:none;padding:0}
+.dp-dialog{width:min(93vw,34rem);max-height:85dvh;overflow:auto;padding:1.2rem;border-radius:16px;border:1px solid #899b9b;color:var(--ink);background:var(--surface)}
+.dp-dialog::backdrop{background:#15222388}
+.dp-dialog form>label{display:grid;gap:.3rem;margin:.6rem 0}
+.dp-dialog input,.dp-dialog select{min-width:0;max-width:100%}
+.dp-dialog form>label input,.dp-dialog form>label select{width:100%}
+.dp-dialog .dp-controls label{min-width:0}
+.dp-dialog .dp-controls select{max-width:min(61vw,20rem)}
+.dp-dialog .dp-actions{margin-top:.8rem}
+body[data-meal-planner]:not([data-meal-planner=pro]) :is(#dailyBrief,#step3>details.pro-only,#undoPlan,#reviewPlan,#weekReview,#btnAutoFit,#step3 .nv-actions,#poolWarn,#daySummary,#autoFitMsg,#mealsWrap,#openPersonal,#previewPlan,#step4>.step-tag,#step4>h2,#step4>.nv-check,#step4>.hint:not(#dpLegacyNote),#shopDetails,#step4 .coach-tool,#btnPrint,#btnCopyShop,#btnShareClient,#btnShare){display:none!important}

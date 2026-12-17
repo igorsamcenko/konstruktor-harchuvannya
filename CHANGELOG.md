@@ -107,3 +107,11 @@
 
 - Added negative tests for hostile imported times and state, simplified-link data minimization, non-overwriting link imports, cache isolation, and navigation-only fallback.
 - Documented privacy, the portable JSON format, browser support, and food-data provenance limits.
+
+## v64 · Dish-first planning
+
+- Added automatic, dish-first and professional views; a personal dish draft and the professional/issued meal plan remain separate.
+- Choose whole dishes, enter cooked portions, lock choices, change or add dishes, and fill missing meals around existing selections.
+- Optional day-level balancing previews portions, ingredient changes, sides, snacks and near-isocaloric substitutions. Changes only apply on confirmation.
+- Recipe macros now derive from ingredient amounts and declared cooked yield; added 13 dish templates and a custom recipe editor. Dish drafts have a separate weekly shopping list and participate in existing opt-in local saving / JSON backup.
+- Existing professional menu, issued links, diary and PDF continue to use their original workflows.

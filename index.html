@@ -20,7 +20,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <title>Конструктор програми харчування</title>
-<link rel="stylesheet" href="./styles.css?v=63">
+<link rel="stylesheet" href="./styles.css?v=64">
 </head>
 <body data-screen="welcome">
 <header class="app">
@@ -308,6 +308,11 @@
 <section class="card" id="step3">
   <div class="step-tag"><span class="num">3</span> Конструктор меню</div>
   <h2>Тижневе меню</h2>
+  <div id="dpModes" class="dp-modes" role="group" aria-label="Режим конструктора" hidden>
+    <button type="button" class="btn" data-dp-mode="dishes" aria-pressed="true"><span>Конструктор страв</span></button>
+    <button type="button" class="btn" data-dp-mode="auto" aria-pressed="false"><span>Автоматичний</span></button>
+    <button type="button" class="btn" data-dp-mode="pro" aria-pressed="false"><span>Професійний</span></button>
+  </div>
   <div id="dailyBrief" aria-live="polite"></div>
   <details class="pro-only nv-fold"><summary>Як редагувати меню</summary>
     <p class="hint manual-choice-note">Зірочка додає продукт до улюблених. Ручна вага фіксує порцію під час вирівнювання. Кнопка ↺ повертає автоматичну порцію. Після заміни перевірте підсумок дня.</p>
@@ -345,6 +350,29 @@
     <div id="extraList"></div>
   </div>
   <div id="mealsWrap"></div>
+  <div id="dishPlanner" hidden></div>
+  <dialog id="dpChooseDialog" class="dp-dialog" aria-labelledby="dpChooseTitle">
+    <form id="dpChoose">
+      <h3 id="dpChooseTitle">Обрати страву</h3>
+      <input type="hidden" name="meal">
+      <label>Пошук <input type="search" name="query" placeholder="Плов, сирники, борщ"></label>
+      <label>Страва або продукт <select name="food" required></select></label>
+      <label>Порція <span id="dpGramLabel">г</span> <input type="number" name="grams" min="1" max="1500" inputmode="numeric" required></label>
+      <div class="dp-actions"><button type="button" class="btn" id="dpChooseCancel">Скасувати</button><button type="submit" class="btn primary">Зберегти страву</button></div>
+    </form>
+  </dialog>
+  <dialog id="dpRecipeDialog" class="dp-dialog" aria-labelledby="dpRecipeTitle">
+    <form id="dpRecipeForm">
+      <h3 id="dpRecipeTitle">Мій рецепт</h3>
+      <p class="hint">Вкажіть вагу всіх інгредієнтів і фактичний вихід після приготування.</p>
+      <label>Назва <input name="title" maxlength="80" required></label>
+      <label>Вихід готової страви, г <input name="yieldG" type="number" min="1" max="15000" inputmode="numeric" required></label>
+      <div id="dpIngredients"></div>
+      <button type="button" class="btn" id="dpIngredientAdd">+ Інгредієнт</button>
+      <p class="hint" id="dpRecipeError" role="alert"></p>
+      <div class="dp-actions"><button type="button" class="btn" id="dpRecipeCancel">Скасувати</button><button type="submit" class="btn primary">Зберегти рецепт</button></div>
+    </form>
+  </dialog>
   <button type="button" class="weigh-guide-card" id="btnWeighGuide" aria-haspopup="dialog">
     <span class="weigh-guide-icon" aria-hidden="true"><span class="weigh-guide-pan"></span></span>
     <span class="weigh-guide-copy"><b>Як правильно зважувати продукти</b>
@@ -355,6 +383,8 @@
 
 <!-- ======== КРОК 4 ======== -->
 <section class="card" id="step4">
+  <div id="dpShopping" hidden></div>
+  <p class="hint" id="dpLegacyNote" hidden>PDF, щоденник і клієнтські посилання наразі працюють з окремим меню в професійному режимі.</p>
   <div class="step-tag"><span class="num">4</span> Результат</div>
   <h2>Список покупок на тиждень</h2>
   <label class="nv-check"><input type="checkbox" id="ingredients"> Розкласти домашні страви на інгредієнти</label>
@@ -579,8 +609,9 @@
   </div>
 </dialog>
 <div id="printView"></div>
-<script src="./food-data.js?v=63"></script>
-<script src="./app.js?v=63"></script>
+<script src="./food-data.js?v=64"></script>
+<script src="./dish-planner.js?v=64"></script>
+<script src="./app.js?v=64"></script>
 <script src="./i18n-ui.js?v=63"></script>
 <script src="./i18n-safety.js?v=55"></script>
 <script src="./i18n-foods-1.js?v=55"></script>
@@ -590,6 +621,6 @@
 <script src="./i18n-adaptive.js?v=55"></script>
 <script src="./i18n-checkin.js?v=55"></script>
 <script src="./i18n-weighing.js?v=55"></script>
-<script src="./i18n.js?v=61"></script>
+<script src="./i18n.js?v=64"></script>
 </body>
 </html>

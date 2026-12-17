@@ -207,7 +207,8 @@ function localSnapshot(){
     v:2, issued:state.issued,planId:state.planId,week:state.week,eaten:state.eaten,percent:state.percent,extras:state.extras,pantry:state.pantry,profile:state.profile, settings:state.settings, days:state.days,
     weights:state.weights, checkins:state.checkins, ui:state.ui, note:state.note,
     done:state.done, activeDay:state.activeDay,
-    customProducts:PRODUCTS.filter(p=>p.custom)
+    customProducts:PRODUCTS.filter(p=>p.custom),
+    ...(state.dishDraft ? {dishDraft:state.dishDraft} : {})
   };
 }
 function persistLocalSnapshot(announce=false){
@@ -442,6 +443,8 @@ function applyPortableState(data,{compact=false,fromLink=false}={}){
     migrateSettings();
     const rawDays=compact ? data.d : data.days;
     state.days=sanitizeDays(rawDays);
+    if(!compact && typeof dishPlanner!=='undefined')state.dishDraft=dishPlanner.sanitize(data.dishDraft??{mode:'pro'});
+    if(compact && !clientLink && typeof dishPlanner!=='undefined')state.dishDraft=dishPlanner.sanitize({mode:'pro'});
     if(!compact)restoreDiary(data);
     else if(clientLink){state.activeDay=weekday(); if(/^[a-zA-Z0-9_-]{1,80}$/.test(data.id||'')) state.planId=data.id;}
     if(clientLink && version===6 && state.days.flat(2).some(c=>!(c.customG>0)))
@@ -2538,6 +2541,7 @@ function dishName(m){
 const foldedMeals=new Set();
 function mealDone(di, mi){ return eatenAt(di,mi); }
 function renderDay(){
+  if(typeof dishPlanner!=='undefined')dishPlanner.render();
   const d = calcDay(state.activeDay);
   const t = d.targets;
   const cl = isClient();
@@ -4080,7 +4084,7 @@ function switchView(){
 }
 byId('previewPlan').onclick=()=>{personal=false;switchView();};
 byId('leavePreview').onclick=switchView;
-byId('selfPlan').onclick=()=>{personal=!personal;applyMode();saveLocal();};
+byId('selfPlan').onclick=()=>{personal=!personal;applyMode();if(typeof dishPlanner!=='undefined')dishPlanner.render();saveLocal();};
 byId('openPersonal').onclick=switchView;
 byId('todayLink').onclick=()=>{rollWeek();state.activeDay=weekday();renderDayTabs();renderDay();};
 byId('clientNav').addEventListener('click',e=>{
@@ -4246,7 +4250,7 @@ function finishWizard(cancel){
   byId('planBar').scrollIntoView({block:'start'});
 }
 byId('forMe').onclick=()=>beginWizard(true,true);
-byId('forClient').onclick=()=>beginWizard(false,true);
+byId('forClient').onclick=()=>{beginWizard(false,true);if(typeof dishPlanner!=='undefined')dishPlanner.setMode('pro');};
 byId('loadStart').onclick=()=>byId('fileInput').click();
 byId('editProfile').onclick=()=>beginWizard(personal);
 byId('wizardCancel').onclick=()=>finishWizard(true);
