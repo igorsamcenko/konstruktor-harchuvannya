@@ -370,6 +370,7 @@ async function main(){
     assert.match(await src.locator('#printView').textContent(),/Сир твердий/);
     await src.locator('.dp-export summary').click();
     await src.locator('[data-dp-share]').click();
+    await src.waitForFunction(()=>window.clip);
     const issued=await src.evaluate(()=>window.clip);
     assert.match(issued,/#p=[cr]/);
     const recipient=await browser.newPage({viewport:{width:390,height:844}});
