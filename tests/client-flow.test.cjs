@@ -450,6 +450,20 @@ async function main(){
     assert(await b68.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'cards fit narrow phone layout');
     assert.deepEqual(errors,[]);
     console.log('v68: completes a cheese-only meal, preserves grams, hides editing, optional dessert, day-specific messages, eggs/bread/cup conversions and 320px layout passed');
+    // Each meal keeps its own visual identity even on a narrow screen and in dark mode.
+    for(const theme of ['dark','light']){
+      const colours=await b68.evaluate(theme=>{
+        document.documentElement.dataset.theme=theme;
+        return ['b','l','d','s1'].map(id=>{
+          const heading=document.querySelector('[data-dp-card='+id+'] .dp-meal-title');
+          return getComputedStyle(heading).backgroundColor;
+        });
+      },theme);
+      assert.equal(new Set(colours).size,4,theme+': four distinguishable meal headings');
+      assert.equal(await bCard.locator('h4').textContent(),'Сніданок');
+      assert.match(await bCard.locator('.dp-meal-kcal').textContent(),/ккал/);
+      assert(await b68.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),theme+': 320px fit');
+    }
     const weekly=await browser.newPage({viewport:{width:320,height:820}});
     weekly.on('pageerror',e=>errors.push(e));
     await weekly.addInitScript(()=>{

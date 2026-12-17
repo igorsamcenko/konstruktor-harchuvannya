@@ -857,10 +857,12 @@ const dishPlanner = (() => {
       '<div class="dp-meals">'+getPlan().filter(m=>m.id!=='sw'||rows(day,m.id).length||can).map(m=>{
         const rs=rows(day,m.id), editable=can&&!isDone(di,m.id);
         const title=escape(window.nutriLanguage==='en'?(window.NUTRI_EN?.[m.name]||m.name):m.name);
-        const heading='<div class="dp-heading"><h4>'+title+(rs.length?' · '+Math.round(mealEnergy(day,m.id).k)+tr(' ккал',' kcal'):'')+'</h4><div class="dp-actions">'+
+        const heading='<header class="dp-meal-title"><h4>'+title+'</h4>'+
+          (rs.length?'<span class="dp-meal-kcal">'+Math.round(mealEnergy(day,m.id).k)+tr(' ккал',' kcal')+'</span>':'')+'</header>';
+        const actions='<div class="dp-actions dp-meal-actions">'+
           (rs.some(r=>item(r))?'<button class="btn" type="button" data-dp="done" data-mid="'+m.id+'" aria-pressed="'+isDone(di,m.id)+'">'+(isDone(di,m.id)?tr('✓ З’їдено','✓ Eaten'):tr('З’їдено','Mark eaten'))+'</button>':'')+
           (editable?'<button class="btn" type="button" data-dp="pick" data-mid="'+m.id+'">'+tr('+ Додати','+ Add')+'</button>':'')+
-          (editable&&rs.length?'<button class="btn dp-ellipsis" type="button" data-dp="actions" data-mid="'+m.id+'" aria-label="'+tr('Керування порціями: ','Manage servings: ')+title+'" aria-expanded="'+openMeals.has(m.id)+'" aria-controls="dp-controls-'+m.id+'">⋯</button>':'')+'</div></div>';
+          (editable&&rs.length?'<button class="btn dp-ellipsis" type="button" data-dp="actions" data-mid="'+m.id+'" aria-label="'+tr('Керування порціями: ','Manage servings: ')+title+'" aria-expanded="'+openMeals.has(m.id)+'" aria-controls="dp-controls-'+m.id+'">⋯</button>':'')+'</div>';
         const menu=rs.map((r,n)=>{
           const x=item(r),p=get(r.id),key=m.id+':'+n;
           return '<div class="dp-row"><details class="dp-food-info" data-dp-row-key="'+key+'" '+(openFoods.has(key)?'open':'')+'><summary><span>'+
@@ -877,8 +879,9 @@ const dishPlanner = (() => {
               '<button class="btn" type="button" data-dp="pick"'+attr+(r.lock?'disabled':'')+'>'+tr('Замінити','Replace')+'</button>'+
               '<button class="btn" type="button" data-dp="remove"'+attr+(r.lock?'disabled':'')+'>'+tr('Видалити','Remove')+'</button></div></div>';
           }).join('')+'</div>':'';
-        return '<section class="dp-card" data-dp-card="'+m.id+'">'+heading+(menu||'<p class="hint">'+
-          (m.id==='sw'?tr('Необов’язково','Optional'):tr('Нічого не додано','Nothing added'))+'</p>')+controls+
+        return '<section class="dp-card" data-dp-card="'+m.id+'">'+heading+'<div class="dp-meal-items">'+(menu||'<p class="hint">'+
+          (m.id==='sw'?tr('Необов’язково','Optional'):tr('Нічого не додано','Nothing added'))+'</p>')+'</div>'+
+          (editable||rs.some(r=>item(r))?actions:'')+controls+
           (editable?completionHtml(day,m,di,t):'')+'</section>';
       }).join('')+'</div>')+
        (log().extras.some(x=>x.di===di)?'<section class="dp-card"><h4>'+tr('Поза планом','Off-plan food')+'</h4><ul>'+

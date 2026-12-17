@@ -1232,3 +1232,41 @@ body[data-screen="menu"][data-personal="true"]:not([data-meal-planner="pro"]) #c
 body[data-personal="true"]:not([data-meal-planner="pro"]) #dpSettingsLink { display:grid; }
 .dp-card .dp-actions button { min-height:38px; }
 @media (max-width: 380px){#clientNav a{font-size:11.5px}.dp-card .dp-actions{flex-wrap:wrap}}
+
+/* Meal identity is visible through titles, spacing and structure, not hue alone. */
+.dp-meals { gap:1rem; align-items:start; }
+.dp-meals [data-dp-card] {
+  --meal-line:var(--accent); --meal-bg:var(--accent-soft); --meal-label:var(--accent-dark);
+  background:var(--surface); border-color:var(--frame); border-radius:15px; padding:.7rem;
+}
+.dp-meals [data-dp-card="b"] { --meal-line:var(--kitchen); --meal-bg:var(--kitchen-soft); --meal-label:var(--kitchen-dark); }
+.dp-meals [data-dp-card="l"] { --meal-line:var(--produce); --meal-bg:var(--produce-soft); --meal-label:var(--produce-dark); }
+.dp-meals [data-dp-card="d"] { --meal-line:var(--clinic); --meal-bg:var(--clinic-soft); --meal-label:var(--clinic-dark); }
+.dp-meals [data-dp-card^="s"] { --meal-line:var(--berry); --meal-bg:var(--berry-soft); --meal-label:var(--berry-dark); }
+.dp-meal-title {
+  display:flex; align-items:center; justify-content:space-between; gap:.4rem .65rem; flex-wrap:wrap;
+  padding:.55rem .7rem; border-inline-start:4px solid var(--meal-line);
+  border-radius:9px; background:var(--meal-bg); color:var(--meal-label);
+}
+.dp-meal-title h4 { margin:0; font-size:1.05rem; line-height:1.25; }
+.dp-meal-kcal { font-size:.81rem; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.dp-meal-items { margin:.15rem 0; }
+.dp-meal-items .dp-row { padding:0; border-color:var(--hairline); }
+.dp-meal-items .dp-row:first-child { border-top:0; }
+.dp-meal-items .dp-row details { padding:0; }
+.dp-meal-items .dp-food-info>summary {
+  display:grid; grid-template-columns:.56rem minmax(0,1fr) fit-content(40%);
+  gap:.33rem .45rem; align-items:baseline; padding:.58rem .15rem; min-height:44px; align-content:center;
+}
+.dp-meal-items .dp-food-info>summary::-webkit-details-marker { display:none; }
+.dp-meal-items .dp-food-info>summary::before {
+  content:""; width:.36rem; height:.36rem; border:solid var(--ink-2); border-width:0 1.5px 1.5px 0;
+  align-self:center; transform:rotate(-45deg);
+}
+.dp-meal-items .dp-food-info[open]>summary::before { transform:rotate(45deg); }
+.dp-meal-items .dp-food-info>summary span { color:var(--ink); font-weight:550; line-height:1.35; }
+.dp-meal-items .dp-food-info>summary small { margin:0; text-align:end; white-space:normal; font-size:.8rem; line-height:1.25; }
+.dp-meal-items .dp-food-info>summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; border-radius:5px; }
+.dp-meal-actions { border-top:1px solid var(--hairline); margin-top:.15rem; padding-top:.5rem; }
+.dp-card .dp-meal-actions .btn { min-height:44px; box-shadow:none; font-size:.84rem; padding:.32rem .65rem; }
+.dp-meal-actions [data-dp=actions] { margin-inline-start:auto; min-width:44px; }
