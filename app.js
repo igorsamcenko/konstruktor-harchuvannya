@@ -378,7 +378,9 @@ function sanitizeDays(raw){
         throw new Error('Є пошкоджений прийом їжі.');
       return meal.map(c=>({
         mealId:id, prodId:c.prodId, locked:c.locked===true,
-        customG:c.customG==null?null:Math.round(clampNum(c.customG,0,900,0))
+        customG:c.customG==null?null:Math.round(clampNum(c.customG,0,900,0)),
+        ...(Number.isFinite(c.heldG) && c.heldG>=0 && c.heldG<=900 && typeof c.heldKey==='string' && c.heldKey.length<200
+          ? {heldG:c.heldG, heldKey:c.heldKey} : {})
       }));
     });
   });
@@ -942,9 +944,33 @@ function adaptShares(mealId, t){
   return base.map((x,i)=>({cat:x.cat, sh:raw[i]/sum}));
 }
 
+/* Утримані порції: після заміни продукту інші прийоми дня зберігають свої грами
+   (heldG), а перераховується лише прийом із заміною. Ключ прив'язує утримання до
+   поточних цілей — після зміни анкети чи налаштувань день знову рахується цілком. */
+function holdKey(t){
+  return [t.kcal,t.prot,t.fat,t.carb,t.fib].map(x=>Math.round(+x||0)).join('/')+'|'
+    +getPlan().map(m=>m.id+':'+m.share).join(',')+'|'+(state.settings.foodVolume||'')+'|'+(state.profile.diet||'');
+}
+function clearDayHolds(di){
+  for(const meal of state.days[di]||[]) for(const c of meal||[]){ delete c.heldG; delete c.heldKey; }
+}
+function holdOtherMeals(di, mi){
+  const day = calcDay(di), key = holdKey(day.targets);
+  day.meals.forEach((meal,i)=>{
+    if(eatenAt(di,i)) return;
+    for(const it of meal.items){
+      const c = it.mc;
+      if(!c || c.customG!=null) continue;
+      if(i===mi){ delete c.heldG; delete c.heldKey; }
+      else { c.heldG = it.g; c.heldKey = key; }
+    }
+  });
+}
+
 function buildDay(dayComps, t){
   PORTION_SCALE = Math.min(2.3, Math.max(1, t.kcal/2000));
   const plan = getPlan();
+  const key = holdKey(t);
   const meals = plan.map((m,mi)=>{
     const mealKcal = t.kcal*m.share;
     const comps = dayComps[mi] || [];
@@ -955,9 +981,11 @@ function buildDay(dayComps, t){
       if(mc.mealId!==m.id || !current || !productFitsSlot(current,tpl.cat)) return [];
       const p=current;
       const [lo,hi] = gramBounds(p);
-      const fixed = mc.customG!=null;
-      let g = fixed ? mc.customG
-                    : Math.min(hi, Math.max(lo, mealKcal*tpl.sh/p.k*100));
+      const held = mc.customG==null && Number.isFinite(mc.heldG) && mc.heldKey===key;
+      const fixed = mc.customG!=null || held;
+      let g = mc.customG!=null ? mc.customG
+            : held ? Math.min(hi, Math.max(lo, mc.heldG))
+                   : Math.min(hi, Math.max(lo, mealKcal*tpl.sh/p.k*100));
       return [{ mc, ci:idx, tpl, p, lo, hi, fixed, g0:Math.max(1,g), g }];
     });
     return { def:m, mealKcal, items };
@@ -1320,6 +1348,7 @@ function fitSimpleDay(di=state.activeDay){
   const reason = generationBlockReason();
   if(reason) return {changed:false, reason};
   ensureDays();
+  clearDayHolds(di);
   const t = calcTargets(), before = calcDay(di);
   const beforeScore = simpleFitScore(before,t), ops = [];
   /* спершу піднімаємо порції, менші за нижню межу продукту, до цієї межі на місці */
@@ -1606,7 +1635,15 @@ function expectedWeightAt(startWeight,days,t){
   for(let i=0;i<n;i++) damped += weekly/7*Math.pow(0.88,i/28);
   return {lo:Math.min(linear,damped),hi:Math.max(linear,damped),linear,damped};
 }
-function forecastRange(t,weeks){ return expectedWeightAt(state.profile.weight,weeks*7,t); }
+/* Прогноз для людини чесно ширший за коридор моделі: додаємо ±1 кг на щоденні
+   коливання води й вмісту кишківника та похибку оцінки витрат ≈±150 ккал/день
+   (≈0,14 кг на тиждень), а межі округлюємо назовні до 0,5 кг. */
+const FORECAST_WATER_KG = 1, FORECAST_EE_ERR_KCAL = 150;
+function forecastRange(t,weeks){
+  const base = expectedWeightAt(state.profile.weight,weeks*7,t);
+  const u = FORECAST_WATER_KG + FORECAST_EE_ERR_KCAL*7/KCAL_PER_KG*Math.max(0,weeks);
+  return {...base, lo:Math.floor((base.lo-u)*2)/2, hi:Math.ceil((base.hi+u)*2)/2};
+}
 
 function weightFeedback(entries=state.weights,t=calcTargets(),checkins=state.checkins){
   const today=isoDay(localDate());
@@ -1682,6 +1719,7 @@ function applyClientSwap(mi,ci,prodId){
   day.meals.forEach((meal,i)=>{
     if(eatenAt(state.activeDay,i)&&!state.eaten[state.activeDay+':'+i])markMeal(state.activeDay,i,true);
   });
+  holdOtherMeals(state.activeDay, mi);
   comp.prodId=alt.p.i;
   comp.customG=alt.g;
   return true;
@@ -2111,7 +2149,7 @@ function forecastHtml(t){
   else if(t.pace.rateCapped) warn = `<br><span class="risky">Темп обмежено 1% поточної маси тіла на тиждень.</span>`;
   else if(t.clamped && got < req-0.02) warn = `<br><span class="risky">Фактичний темп нижчий за заданий: калорійність підняли до безпечного мінімуму.</span>`;
   return say('Розрахунковий темп ','Estimated rate ')+'<b>'+numR(t.realRate)+say(' кг/тиждень',' kg/week')+'</b> ('+num1(pctBW)+'%). '+pts+
-    say('. Це два сценарії зміни витрат. Фактична вага може вийти за ці межі.','. These are two expenditure scenarios. Actual weight can fall outside this range.')+warn;
+    say('. Діапазон враховує коливання води (±1 кг) і похибку оцінки витрат (≈±150 ккал/день), тож це орієнтир, а не обіцянка.','. The range allows for water swings (±1 kg) and error in the expenditure estimate (≈±150 kcal/day), so it is a guide, not a promise.')+warn;
 }
 /* попередження про межі БЖВ */
 function renderMacroWarn(t){
@@ -2168,10 +2206,42 @@ function renderDayTabs(){
 function devPct(got, target){ return target>0 ? (got-target)/target*100 : 0; }
 function devText(d){ return `${d>0?'+':'−'}${Math.abs(d).toFixed(0)}%`; }
 
-function macroRow(kind,name,colorVar,got,target,unit,plain,t){
+/* Стан нутрієнта для підказок і кілець. Клітковина — мінімум без верхньої межі;
+   білок — мінімум, а вище цілі все гаразд до ~2,2 г/кг (далі користі для м’язів
+   вже не додається, Morton 2018); жири — безпечний коридор: не нижче fatMin і 20%
+   енергії, не вище 35% (IOM AMDR). Вуглеводи — симетрично навколо цілі. */
+const PROT_HIGH_GKG = 2.2;
+function nutrientState(kind, tot, t){
+  const sym = (got,target)=>{ const d=devPct(got,target), a=Math.abs(d);
+    return a>10 ? {cls:'bad',dir:d<0?'low':'high'} : a>5 ? {cls:'warn',dir:d<0?'low':'high'} : {cls:'ok'}; };
+  const minOnly = (got,target)=>{ const d=devPct(got,target);
+    return d<-10 ? {cls:'bad',dir:'low'} : d<-5 ? {cls:'warn',dir:'low'} : {cls:'ok'}; };
+  if(kind==='carb') return sym(tot.c, t.carb);
+  if(kind==='fiber') return minOnly(tot.fb, t.fib);
+  if(kind==='protein'){
+    const st = minOnly(tot.p, t.prot);
+    if(st.cls!=='ok') return st;
+    const max = PROT_HIGH_GKG*(t.calcW||0);
+    return max>0 && tot.p>max ? {cls:'warn',dir:'high',ref:max} : {cls:'ok'};
+  }
+  if(kind==='fat'){
+    const kcal = Math.max(0, tot.k||0);
+    const floor = Math.max(t.fatMin||0, 0.20*kcal/9), ceil = 0.35*kcal/9;
+    if(tot.f < floor*0.9) return {cls:'bad',dir:'low',ref:floor};
+    if(tot.f < floor) return {cls:'warn',dir:'low',ref:floor};
+    if(ceil>0 && tot.f > ceil*1.1) return {cls:'bad',dir:'high',ref:ceil};
+    if(ceil>0 && tot.f > ceil) return {cls:'warn',dir:'high',ref:ceil};
+    return {cls:'ok'};
+  }
+  return {cls:'ok'};
+}
+
+function macroRow(kind,name,colorVar,got,target,unit,plain,t,tot){
   const pct = target>0 ? Math.min(130, got/target*100) : 0;
   const d = devPct(got,target), a = Math.abs(d);
-  const cls = plain ? '' : (a>10 ? 'off' : (a>5 ? 'near' : ''));
+  const st = tot ? nutrientState(kind,tot,t) : null;
+  const cls = plain ? '' : st ? (st.cls==='bad' ? 'off' : st.cls==='warn' ? 'near' : '')
+                            : (a>10 ? 'off' : (a>5 ? 'near' : ''));
   const mark = (!plain && a>5) ? ` <b>${devText(d)}</b>` : '';
   const help=nutritionHelp(kind,t); return `<div class="m-row ${cls} has-tooltip" ${tooltipAttrs(help,name)}>
     <div class="m-ring" style="--m-pct:${Math.min(100,pct)};--m-color:var(${colorVar})">
@@ -2222,48 +2292,44 @@ function qualitySummary(tot,t,coverage){
 function balanceHints(tot, t){
   const items = [
     {
-      name:'Білки', got:tot.p, target:t.prot, unit:'г',
+      kind:'protein', name:'Білки', got:tot.p, target:t.prot, unit:'г', highLabel:'з запасом',
       low:'Білку ще не вистачає для ситості й відновлення. Додай курку, рибу, яйця, сир або грецький йогурт.',
-      high:'Білка вже з запасом. Якщо калорії тиснуть, зменш м’ясо, сир або порцію протеїнового продукту.',
+      high:'Білка понад ~2,2 г/кг: більше вже не додає користі для м’язів. Якщо калорії тиснуть, зменш м’ясо, сир або порцію протеїнового продукту.',
       ok:'Білкова опора дня зібрана добре.'
     },
     {
-      name:'Жири', got:tot.f, target:t.fat, unit:'г',
+      kind:'fat', name:'Жири', got:tot.f, target:t.fat, unit:'г',
       low:'Жирів малувато для гормонів і засвоєння вітамінів. Додай 5–10 г олії, горіхів, авокадо або жирної риби.',
-      high:'Жири сьогодні трохи забрали калорії на себе. Зменш олію, горіхи, сир, майонез або жирніше м’ясо.',
-      ok:'Жири тримаються в комфортному коридорі.'
+      high:'Жири дають понад 35% калорій дня. Зменш олію, горіхи, сир, майонез або жирніше м’ясо.',
+      ok:'Жири в безпечному коридорі (20–35% калорій).'
     },
     {
-      name:'Вуглеводи', got:tot.c, target:t.carb, unit:'г',
+      kind:'carb', name:'Вуглеводи', got:tot.c, target:t.carb, unit:'г',
       low:'Вуглеводів малувато для енергії. Додай крупу, картоплю, хліб, фрукти або трохи збільш гарнір.',
       high:'Вуглеводи вийшли вперед. Підріж гарнір, хліб, солодке або обери менш вуглеводний перекус.',
       ok:'Енергія дня зібрана рівно.'
     },
     {
-      name:'Клітковина', got:tot.fb, target:t.fib, unit:'г',
+      kind:'fiber', name:'Клітковина', got:tot.fb, target:t.fib, unit:'г',
       low:'Клітковини бракує для ситості й травлення. Додай овочі, ягоди, бобові або цільнозерновий продукт.',
       high:'Клітковини достатньо. Якщо є здуття, піднімай її поступово й не забувай про воду.',
       ok:'Клітковина закриває мінімум дня.'
     }
   ];
-  const cards = items.map(x=>{
+  const states = items.map(x=>nutrientState(x.kind, tot, t));
+  const cards = items.map((x,i)=>{
+    const st = states[i], cls = st.cls;
     const d = x.got - x.target;
-    const pct = devPct(x.got, x.target);
-    const a = Math.abs(pct);
-    const cls = a>10 ? 'bad' : (a>5 ? 'warn' : 'ok');
     const diff = Math.abs(d)<0.05 ? `0 ${x.unit}` : `${d>0?'+':'−'}${fmt(Math.abs(d))} ${x.unit}`;
-    const action = cls==='ok' ? x.ok : (d<0 ? x.low : x.high);
-    const label = cls==='ok' ? 'в нормі' : (d<0 ? 'бракує' : 'надлишок');
+    const action = cls==='ok' ? (x.kind==='fiber' && x.got>=x.target*1.5 ? x.high : x.ok) : (st.dir==='low' ? x.low : x.high);
+    const label = cls==='ok' ? 'в нормі' : (st.dir==='low' ? 'бракує' : (x.highLabel||'надлишок'));
     return `<div class="bal ${cls}">
       <div class="bn"><span>${x.name}: ${label}</span><span class="bd">${diff}</span></div>
       <div class="ba">${action}</div>
     </div>`;
   }).join('');
-  const worst = items
-    .map(x=>({name:x.name, a:Math.abs(devPct(x.got,x.target))}))
-    .sort((a,b)=>b.a-a.a)[0];
-  const title = worst && worst.a>10 ? 'Є що підкрутити, але день легко врівноважити'
-              : worst && worst.a>5 ? 'День майже зібраний, залишились дрібні штрихи'
+  const title = states.some(x=>x.cls==='bad') ? 'Є що підкрутити, але день легко врівноважити'
+              : states.some(x=>x.cls==='warn') ? 'День майже зібраний, залишились дрібні штрихи'
               : 'Баланс дня тримається красиво';
   return `<div class="balance">
     <div class="bt"><b>Підказки балансу</b><span>${title}</span></div>
@@ -2273,17 +2339,17 @@ function balanceHints(tot, t){
 
 /* підсумковий бейдж дивиться на ВСІ чотири цілі, а не лише на калорії */
 function devBadge(tot, t){
-  const rows = [
-    {n:'калорії',   d:devPct(tot.k, t.kcal)},
-    {n:'білок',     d:devPct(tot.p, t.prot)},
-    {n:'жири',      d:devPct(tot.f, t.fat)},
-    {n:'вуглеводи', d:devPct(tot.c, t.carb)}
-  ];
-  if(tot.fb < t.fib*0.9) rows.push({n:'клітковина', d:devPct(tot.fb, t.fib)});
-  const worst = rows.reduce((a,b)=>Math.abs(b.d)>Math.abs(a.d)?b:a);
-  const a = Math.abs(worst.d);
-  if(a<=5)  return `<span class="badge ok">✓ Калорії та БЖВ у нормі</span>`;
-  if(a<=10) return `<span class="badge warn">△ Невелике відхилення: ${worst.n} ${devText(worst.d)}</span>`;
+  const rank = {ok:0,warn:1,bad:2};
+  const kd = devPct(tot.k, t.kcal), ka = Math.abs(kd);
+  const rows = [{n:'калорії', d:kd, cls: ka>10?'bad':ka>5?'warn':'ok'}];
+  for(const [kind,n,got,target] of [['protein','білок',tot.p,t.prot],['fat','жири',tot.f,t.fat],['carb','вуглеводи',tot.c,t.carb],['fiber','клітковина',tot.fb,t.fib]]){
+    const st = nutrientState(kind, tot, t);
+    if(kind==='fiber' && st.cls!=='bad') continue;
+    rows.push({n, cls:st.cls, d:devPct(got, st.ref || target)});
+  }
+  const worst = rows.reduce((a,b)=>rank[b.cls]>rank[a.cls] || (rank[b.cls]===rank[a.cls] && Math.abs(b.d)>Math.abs(a.d)) ? b : a);
+  if(worst.cls==='ok')   return `<span class="badge ok">✓ Калорії та БЖВ у нормі</span>`;
+  if(worst.cls==='warn') return `<span class="badge warn">△ Невелике відхилення: ${worst.n} ${devText(worst.d)}</span>`;
   return `<span class="badge bad">✕ Значне відхилення: ${worst.n} ${devText(worst.d)}</span>`;
 }
 
@@ -2320,17 +2386,17 @@ function renderDay(){
            : devBadge(d.tot, t)}
     </div>
     <div class="macros">
-      ${macroRow('protein','Білки','--s-prot',d.tot.p,t.prot,'г',cl,t)}
-      ${macroRow('fat','Жири','--s-fat',d.tot.f,t.fat,'г',cl,t)}
-      ${macroRow('carb','Вуглеводи','--s-carb',d.tot.c,t.carb,'г',cl,t)}
-      ${macroRow('fiber','Клітковина','--s-fib',d.tot.fb,t.fib,'г',cl,t)}
+      ${macroRow('protein','Білки','--s-prot',d.tot.p,t.prot,'г',cl,t,d.tot)}
+      ${macroRow('fat','Жири','--s-fat',d.tot.f,t.fat,'г',cl,t,d.tot)}
+      ${macroRow('carb','Вуглеводи','--s-carb',d.tot.c,t.carb,'г',cl,t,d.tot)}
+      ${macroRow('fiber','Клітковина','--s-fib',d.tot.fb,t.fib,'г',cl,t,d.tot)}
     </div>
     ${qualitySummary(d.tot,t,d.qualityCoverage)}
     ${cl || excludedSet().size ? '' : balanceHints(d.tot, t)}
     ${recHtml}
     ${cl ? '' : `<div class="hint" style="margin-top:9px">Білок за прийомами: ${
-      d.meals.map(m=>fmt(m.tot.p)).join(' / ')} г — для повноцінного синтезу м'язового
-      білка основні прийоми мають давати 25–30 г.</div>`}`;
+      d.meals.map(m=>fmt(m.tot.p)).join(' / ')} г — для синтезу м'язового білка основні
+      прийоми бажано наповнювати на 20–40 г (≈0,25–0,4 г/кг).</div>`}`;
   const fitBox = byId('autoFitMsg'), fitMsg = state.ui && state.ui.autoFitMsg;
   if(fitBox){
     fitBox.innerHTML = fitMsg && fitMsg.day===state.activeDay && !cl ? fitMsg.html : '';
@@ -3122,6 +3188,7 @@ function setManualGram(el, emptyAsZero=false){
   if(!isFinite(g)) return null;
   clearAutoFitMsg();
   if(!el.dataset.editing){checkpoint();el.dataset.editing="1";}
+  clearDayHolds(state.activeDay);
   comp.locked=true;
   comp.customG = Math.min(900, Math.max(0, Math.round(g)));
   return {mi, ci};
@@ -3448,7 +3515,8 @@ productPickerList.addEventListener('click',e=>{
     checkpoint();
     applyClientSwap(ctx.mi, ctx.ci, option.dataset.i);
   }else{
-    checkpoint();comp.locked=false;comp.prodId=option.dataset.i;
+    checkpoint();holdOtherMeals(ctx.day, ctx.mi);
+    comp.locked=false;comp.prodId=option.dataset.i;
     comp.customG=null;
   }
   closeProductPicker(false);
@@ -3536,7 +3604,7 @@ byId('mealsWrap').addEventListener('click', e=>{
   }
   const b = e.target.closest('.reset-g'); if(!b) return;
   clearAutoFitMsg();
-  checkpoint();Object.assign(state.days[state.activeDay][+b.dataset.m][+b.dataset.c],{customG:null,locked:false});
+  checkpoint();clearDayHolds(state.activeDay);Object.assign(state.days[state.activeDay][+b.dataset.m][+b.dataset.c],{customG:null,locked:false});
   renderDay(); renderShop();
 });
 

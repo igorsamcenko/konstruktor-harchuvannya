@@ -11,7 +11,7 @@ const exactExtra={
   'ІМТ — скринінговий показник, а не діагноз: він не відрізняє жир від м’язів. Інтерпретуйте його разом із талією відносно зросту, анамнезом і, за можливості, складом тіла.':'BMI is a screening measure, not a diagnosis: it does not distinguish fat from muscle. Interpret it alongside waist-to-height ratio, medical history and, when available, body composition.',
   'Вага утримується на поточному рівні.':'Weight is expected to remain stable.',
   'Білок за прийомами:':'Protein per meal:',
-  'для повноцінного синтезу м’язового білка основні прийоми мають давати 25–30 г.':'main meals should provide 25–30 g to support muscle-protein synthesis.',
+  'для синтезу м’язового білка основні прийоми бажано наповнювати на 20–40 г (≈0,25–0,4 г/кг).':'main meals ideally provide 20–40 g (≈0.25–0.4 g/kg) to support muscle-protein synthesis.',
   'Продукти в межах однієї категорії взаємозамінні — можна міняти місцями, зберігаючи вказану порцію.':'Foods within the same category are interchangeable; swap them while keeping the listed portion.',
   'Програма має рекомендаційний характер і не замінює консультацію лікаря.':'This plan is for guidance and does not replace medical advice.'
 };
@@ -82,10 +82,11 @@ Object.assign(E,{
   'надлишок':'high',
   'Білкова опора дня зібрана добре.':'Protein support is set up well.',
   'Білку ще не вистачає для ситості й відновлення. Додай курку, рибу, яйця, сир або грецький йогурт.':'Protein is still low for satiety and recovery. Add chicken, fish, eggs, cottage cheese or Greek yogurt.',
-  'Білка вже з запасом. Якщо калорії тиснуть, зменш м’ясо, сир або порцію протеїнового продукту.':'Protein is already above target. If calories are tight, reduce meat, cottage cheese or another protein portion.',
-  'Жири тримаються в комфортному коридорі.':'Fats are in a comfortable range.',
+  'Білка понад ~2,2 г/кг: більше вже не додає користі для м’язів. Якщо калорії тиснуть, зменш м’ясо, сир або порцію протеїнового продукту.':'Protein is above ~2.2 g/kg: more adds no further muscle benefit. If calories are tight, reduce meat, cottage cheese or another protein portion.',
+  'з запасом':'generous',
+  'Жири в безпечному коридорі (20–35% калорій).':'Fats are within the safe range (20–35% of calories).',
   'Жирів малувато для гормонів і засвоєння вітамінів. Додай 5–10 г олії, горіхів, авокадо або жирної риби.':'Fats are a bit low for hormones and vitamin absorption. Add 5–10 g oil, nuts, avocado or fatty fish.',
-  'Жири сьогодні трохи забрали калорії на себе. Зменш олію, горіхи, сир, майонез або жирніше м’ясо.':'Fats took a little too much of today’s calories. Reduce oil, nuts, cheese, mayonnaise or fattier meat.',
+  'Жири дають понад 35% калорій дня. Зменш олію, горіхи, сир, майонез або жирніше м’ясо.':'Fats provide over 35% of today’s calories. Reduce oil, nuts, cheese, mayonnaise or fattier meat.',
   'Енергія дня зібрана рівно.':'Daily energy is lined up well.',
   'Вуглеводів малувато для енергії. Додай крупу, картоплю, хліб, фрукти або трохи збільш гарнір.':'Carbs are a bit low for energy. Add grains, potatoes, bread, fruit or slightly increase the side dish.',
   'Вуглеводи вийшли вперед. Підріж гарнір, хліб, солодке або обери менш вуглеводний перекус.':'Carbs are running ahead. Trim the side dish, bread or sweets, or choose a lower-carb snack.',
@@ -195,7 +196,7 @@ function core(value){
   s=s.replace(/Темп обмежено 1% поточної маси тіла на тиждень\./,'The rate is capped at 1% of current body weight per week.');
   s=s.replace(/Фактичний темп нижчий за заданий: калорійність підняли до безпечного мінімуму\./,'The effective rate is lower than selected because calories were raised to the protective floor.');
   s=s.replace(/\((.*?)% маси тіла\) через 4 \/ 8 \/ 12 тижнів:/,'($1% of body weight), projected weight after 4 / 8 / 12 weeks:');
-  s=s.replace(/Білок за прийомами: (.*?) — для повноцінного синтезу м'язового білка основні meals мають давати 25–30 g\./,'Protein per meal: $1 — main meals should provide 25–30 g to support muscle-protein synthesis.');
+  s=s.replace(/Білок за прийомами: (.*?) — для синтезу м'язового білка основні meals бажано наповнювати на 20–40 g \(≈0,25–0,4 g\/kg\)\./,'Protein per meal: $1 — main meals ideally provide 20–40 g (≈0.25–0.4 g/kg) to support muscle-protein synthesis.');
   s=s.replace(/^Білки —$/,'Protein —').replace(/^Жири —$/,'Fat —').replace(/^Вуглеводи —$/,'Carbohydrates —');
   s=s.replace(/([·/]) Б /g,'$1 P ').replace(/([·/]) Ж /g,'$1 F ').replace(/([·/]) В /g,'$1 C ');
   s=s.replace(/ · Б$/,' · P').replace(/^\/ Ж /,'/ F ').replace(/ \/ В /,' / C ');

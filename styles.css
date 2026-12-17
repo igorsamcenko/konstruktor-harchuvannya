@@ -986,6 +986,9 @@
   #clientNav a:focus-visible,#clientNav a:hover{outline:2px solid var(--accent)}
   #step3,#step4,#step5{scroll-margin-top:75px}
   body[data-personal="true"] :is(.coach-tool,#btnNewClient,#previewPlan,#btnShare,#btnShareClient,#sendReviewed,#professionalSettings){display:none!important}
+  .self-label{display:none}
+  body[data-personal="true"] .self-label{display:inline}
+  body[data-personal="true"] .coach-label{display:none!important}
   .nv-bar,.nv-prefs,.nv-check,.nv-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}
   .nv-prefs label,.nv-check{display:flex;align-items:center;gap:7px;font-size:14px;cursor:pointer}
   .nv-prefs label{background:var(--field);padding:9px 12px;border:1px solid var(--hairline);border-radius:12px}

@@ -58,5 +58,7 @@ Object.assign(window.NUTRI_EN,{
   "Клітковини сьогодні трохи нижче цілі — замініть частину гарніру на гречку, бобові, ягоди чи цільнозерновий хліб.": "Fiber is slightly below target today — swap part of the side for buckwheat, legumes, berries, or whole-grain bread.",
   "У веганському раціоні комбінуйте бобові з крупами та окремо контролюйте B12, омега-3, йод, залізо й кальцій.": "On a vegan diet, combine legumes with grains and monitor B12, omega-3, iodine, iron, and calcium separately.",
   "У дні тренувань зручно ставити основну частину вуглеводів у прийоми до та після заняття.": "On training days, place most carbohydrates in meals around your workout.",
-  "Слот «Смаколик» уже вписаний у денну норму — плануйте його після основного прийому їжі для кращої ситості.": "The Treat slot is already budgeted into your daily calories — enjoy it after a main meal for better satiety."
+  "Слот «Смаколик» уже вписаний у денну норму — плануйте його після основного прийому їжі для кращої ситості.": "The Treat slot is already budgeted into your daily calories — enjoy it after a main meal for better satiety.",
+  "Ваші дані": "Your details",
+  "Ваше ім'я": "Your name"
 });

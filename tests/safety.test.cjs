@@ -19,9 +19,9 @@ const progressEnd = app.indexOf('/* ============ ВИКЛЮЧЕННЯ: РЕНД�
 assert(progressStart>0&&progressEnd>progressStart,'progress render source is discoverable');
 const progressRender = app.slice(progressStart,progressEnd);
 const ids = [...documentHtml.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
-assert(documentHtml.includes('<link rel="stylesheet" href="./styles.css?v=55">') &&
+assert(documentHtml.includes('<link rel="stylesheet" href="./styles.css?v=61">') &&
   documentHtml.includes('<script src="./food-data.js?v=60"></script>') &&
-  documentHtml.includes('<script src="./app.js?v=59"></script>') &&
+  documentHtml.includes('<script src="./app.js?v=61"></script>') &&
   !/<script>/.test(documentHtml),
   'application CSS and JavaScript are externalized');
 assert(documentHtml.includes('Content-Security-Policy') && documentHtml.includes("script-src 'self'") &&
@@ -161,7 +161,7 @@ const context = {
 };
 vm.createContext(context);
 vm.runInContext('let __seed=123456789; Math.random=()=>((__seed=Math.imul(__seed,1664525)+1013904223>>>0)/4294967296);', context);
-vm.runInContext(core + '\nglobalThis.api = {state, PRODUCTS, MEAL_COMPS, PRESETS, fixExcludedInDays, escHtml, sanitizeTime, sanitizeTimes, sanitizeCustomProduct, addCustomProduct, removeCustomProducts, applyPortableState, excludedSet, migrateExclusionState, migrateSettings, setPresetState, setManualExclusion, sanitizeProfile, calculationAge, activityFactor, calcTargets, calcWeight, categoryMatches, dietAllows, pool, selectList, menuPoolReport, medicalSafety, generationBlockReason, safeGenWeek, calcDay, genWeek, genMealForDay, enforceWeeklyProductLimits, gramBounds, portionUnit, dayScore, simpleFitCandidates, simpleFitScore, fitSimpleDay, qualityNutrients, qualityLimits, forecastRange, expectedWeightAt, normalizeWeightEntries, normalizeCheckins, recentCheckin, rollingWeightPoints, robustWeeklyRate, weightFeedback, swapAlternatives, applyClientSwap, recommendedForSlot, mealIdeaTip, goalRecommendations};', context);
+vm.runInContext(core + '\nglobalThis.api = {state, PRODUCTS, MEAL_COMPS, PRESETS, fixExcludedInDays, escHtml, sanitizeTime, sanitizeTimes, sanitizeCustomProduct, addCustomProduct, removeCustomProducts, applyPortableState, excludedSet, migrateExclusionState, migrateSettings, setPresetState, setManualExclusion, sanitizeProfile, calculationAge, activityFactor, calcTargets, calcWeight, categoryMatches, dietAllows, pool, selectList, menuPoolReport, medicalSafety, generationBlockReason, safeGenWeek, calcDay, genWeek, genMealForDay, enforceWeeklyProductLimits, gramBounds, portionUnit, dayScore, simpleFitCandidates, simpleFitScore, fitSimpleDay, qualityNutrients, qualityLimits, forecastRange, expectedWeightAt, normalizeWeightEntries, normalizeCheckins, recentCheckin, rollingWeightPoints, robustWeeklyRate, weightFeedback, swapAlternatives, applyClientSwap, holdOtherMeals, clearDayHolds, recommendedForSlot, mealIdeaTip, goalRecommendations};', context);
 
 const a = context.api;
 const reset = () => {
@@ -444,6 +444,9 @@ const ft = a.calcTargets();
 const f4 = a.forecastRange(ft,4), f12 = a.forecastRange(ft,12);
 assert(f4.lo < f4.hi, 'forecast is a range rather than a point');
 assert(f12.hi-f12.lo > f4.hi-f4.lo, 'forecast uncertainty widens over time');
+assert(f4.hi-f4.lo >= 2, 'forecast shows an honest range of at least 2 kg');
+assert(Number.isInteger(f4.lo*2) && Number.isInteger(f12.hi*2), 'forecast bounds are rounded to 0.5 kg');
+assert(f4.lo <= f4.linear && f4.hi >= f4.linear, 'forecast range contains the model estimate');
 
 const weightSeries=(rate,weeks=4)=>{
   const noise=[0,0.08,-0.06,0.04,-0.03,0.02,-0.04,0.05,-0.02,0];
@@ -530,6 +533,75 @@ assert(a.applyClientSwap(swapCase.mi,swapCase.ci,swapCase.opt.p.i), 'client swap
 const swapped = a.calcDay(0);
 assert.notEqual(swapped.meals[swapCase.mi].items[swapCase.ci].p.i, swapCase.before, 'food actually changes');
 assert(Math.abs(swapped.tot.k-swapped.targets.kcal)/swapped.targets.kcal <= 0.10, 'swap keeps daily calories within 10%');
+
+/* Заміна продукту перераховує лише свій прийом, інші зберігають грами. */
+reset();
+a.genWeek();
+a.state.ui.mode = 'pro';
+{
+  const before = a.calcDay(0);
+  let target = null;
+  for(let mi=0; mi<before.meals.length && !target; mi++) for(const it of before.meals[mi].items){
+    const alt = a.selectList(it.tpl.cat, it.p.i).find(p=>p.i!==it.p.i && Math.abs(p.p-it.p.p)>3);
+    if(alt){ target={mi,ci:it.ci,alt}; break; }
+  }
+  assert(target, 'a product with a different profile is available for the swap test');
+  const gramsOf = day => day.meals.map(m=>m.items.map(it=>it.p.i+':'+it.g).join(','));
+  const beforeG = gramsOf(before);
+  a.holdOtherMeals(0, target.mi);
+  const comp = a.state.days[0][target.mi][target.ci];
+  comp.prodId = target.alt.i; comp.customG = null;
+  const after = a.calcDay(0), afterG = gramsOf(after);
+  for(let mi=0; mi<after.meals.length; mi++) if(mi!==target.mi)
+    assert.equal(afterG[mi], beforeG[mi], 'swap in one meal keeps other meals unchanged (meal '+mi+')');
+  assert.equal(after.meals[target.mi].items.find(it=>it.ci===target.ci).p.i, target.alt.i, 'swapped product is used');
+  const saved = JSON.parse(JSON.stringify(a.state.days));
+  a.state.profile.weight += 12;
+  const free = a.calcDay(0);
+  a.clearDayHolds(0);
+  assert.deepEqual(gramsOf(a.calcDay(0)), gramsOf(free), 'held portions are ignored once targets change');
+  assert(saved[0].some(meal=>meal.some(c=>Number.isFinite(c.heldG))), 'held portions are stored with the menu');
+}
+
+/* Підписи балансу: клітковина й білок вище цілі — в нормі, жири «бракує» лише нижче безпечного мінімуму. */
+{
+  const balStart = app.indexOf('function devPct(');
+  const balEnd = app.indexOf('function mealDone(');
+  assert(balStart>0 && balEnd>balStart, 'balance hint source is discoverable');
+  context.fmt = n => String(Math.round(n));
+  vm.runInContext(app.slice(balStart, balEnd).replace(/^const PROT_HIGH_GKG/m,'var PROT_HIGH_GKG')+'\nglobalThis.bal={nutrientState,balanceHints,devBadge};', context);
+  const b = context.bal;
+  reset();
+  Object.assign(a.state.profile, {sex:'m',age:35,height:180,weight:80,goal:'maintain'});
+  const t = a.calcTargets();
+  const kcal = t.kcal;
+  const base = {k:kcal, p:t.prot, f:t.fat, c:t.carb, fb:t.fib};
+  const okProt = Math.min(t.prot*1.15, 2.1*t.calcW);
+  assert.equal(b.nutrientState('fiber',{...base,fb:t.fib*1.6},t).cls,'ok','fiber above target is fine');
+  assert.equal(b.nutrientState('fiber',{...base,fb:t.fib*0.85},t).dir,'low','fiber below target is low');
+  assert.equal(b.nutrientState('protein',{...base,p:Math.max(t.prot,okProt)},t).cls,'ok','protein above target up to 2.2 g/kg is fine');
+  assert.equal(b.nutrientState('protein',{...base,p:2.5*t.calcW},t).cls,'warn','protein above 2.2 g/kg gets a soft warning');
+  assert.equal(b.nutrientState('protein',{...base,p:t.prot*0.8},t).cls,'bad','protein far below target is flagged');
+  const fatSafe = Math.max(t.fatMin, 0.22*kcal/9);
+  assert.equal(b.nutrientState('fat',{...base,f:fatSafe},t).cls,'ok','fat inside 20–35% and above the minimum is fine');
+  assert.equal(b.nutrientState('fat',{...base,f:t.fatMin*0.8},t).dir,'low','fat below the safe minimum is low');
+  assert.equal(b.nutrientState('fat',{...base,f:0.40*kcal/9},t).dir,'high','fat above 35% of energy is high');
+  const html = b.balanceHints({...base,fb:t.fib*1.6,p:Math.max(t.prot,okProt),f:fatSafe}, t);
+  assert(html.includes('Клітковина: в нормі') && html.includes('Білки: в нормі') && html.includes('Жири: в нормі'), 'balance labels stay calm inside safe ranges');
+  assert(!/надлишок|бракує/.test(html), 'no false shortage or excess labels');
+  assert(b.balanceHints({...base,f:t.fatMin*0.8},t).includes('Жири: бракує'),'real fat shortage is still shown');
+  assert(b.balanceHints({...base,p:2.5*t.calcW},t).includes('Білки: з запасом'),'very high protein is labelled softly');
+  assert(b.devBadge({...base,fb:t.fib*1.6,p:Math.max(t.prot,okProt),f:fatSafe},t).includes('у нормі'),'summary badge ignores harmless surpluses');
+}
+
+/* Режим «для себе»: підписи без слова «клієнт» і без «оцінює спеціаліст». */
+assert(documentHtml.includes('<span class="coach-label">Дані клієнта</span><span class="self-label">Ваші дані</span>'),'personal mode shows "Ваші дані"');
+assert(documentHtml.includes("<span class=\"self-label\">Ваше ім'я</span>"),'personal mode shows "Ваше ім\'я"');
+assert(documentHtml.includes('<span class="opt coach-label">оцінює спеціаліст</span>'),'"оцінює спеціаліст" is coach-only');
+{
+  const css = fs.readFileSync(repoPath('styles.css'),'utf8');
+  assert(css.includes('body[data-personal="true"] .coach-label{display:none!important}') && css.includes('.self-label{display:none}'),'personal-mode label CSS is present');
+}
 
 function volumeSimulation(mode, seed){
   reset();
