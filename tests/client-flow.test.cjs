@@ -460,6 +460,15 @@ async function main(){
         });
       },theme);
       assert.equal(new Set(colours).size,4,theme+': four distinguishable meal headings');
+      const tiles=await bCard.locator('.dp-meal-items .dp-row').evaluateAll(rows=>rows.slice(0,2).map(row=>({
+        bg:getComputedStyle(row).backgroundColor,
+        border:getComputedStyle(row).borderTopWidth,
+        height:row.querySelector('summary').getBoundingClientRect().height,
+        portion:row.querySelector('summary small').getBoundingClientRect().height
+      })));
+      assert.equal(tiles.length,2);
+      assert.notEqual(tiles[0].bg,tiles[1].bg,theme+': adjacent foods have distinct surfaces');
+      assert(tiles.every(x=>x.border==='1px'&&x.height>=44&&x.portion>=18),theme+': distinct touch targets and portions');
       assert.equal(await bCard.locator('h4').textContent(),'Сніданок');
       assert.match(await bCard.locator('.dp-meal-kcal').textContent(),/ккал/);
       assert(await b68.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),theme+': 320px fit');

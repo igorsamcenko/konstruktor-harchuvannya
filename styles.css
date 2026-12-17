@@ -1270,3 +1270,28 @@ body[data-personal="true"]:not([data-meal-planner="pro"]) #dpSettingsLink { disp
 .dp-meal-actions { border-top:1px solid var(--hairline); margin-top:.15rem; padding-top:.5rem; }
 .dp-card .dp-meal-actions .btn { min-height:44px; box-shadow:none; font-size:.84rem; padding:.32rem .65rem; }
 .dp-meal-actions [data-dp=actions] { margin-inline-start:auto; min-width:44px; }
+
+/* Individual food rows are distinct touch targets inside the meal card. */
+.dp-meal-items { display:grid; gap:.42rem; margin:.55rem 0 .7rem; }
+.dp-meal-items .dp-row,
+.dp-meal-items .dp-row:first-child {
+  border:1px solid var(--frame);
+  border-color:color-mix(in srgb,var(--ink) 23%,var(--field));
+  background:var(--field);
+  border-radius:9px;
+}
+.dp-meal-items .dp-row:nth-child(even) { background:var(--track); }
+.dp-meal-items .dp-row:has(details[open]) {
+  border-color:color-mix(in srgb,var(--meal-line) 65%,var(--field));
+}
+.dp-meal-items .dp-food-info>summary { padding:.45rem .56rem; }
+.dp-meal-items .dp-food-info>summary small {
+  justify-self:end; max-width:100%; padding:.15rem .33rem;
+  border:1px solid var(--frame); border-radius:6px; background:var(--surface);
+  font-variant-numeric:tabular-nums;
+}
+.dp-meal-items .dp-food-info>p,
+.dp-meal-items .dp-food-info>.dp-recipe { margin:.15rem .56rem .5rem; }
+@media (forced-colors:active) {
+  .dp-meal-items .dp-row { border-color:CanvasText; }
+}
