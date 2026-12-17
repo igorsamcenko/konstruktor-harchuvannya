@@ -122,3 +122,9 @@
 - Each balancing suggestion shows the net change to the weekly shopping list, separately from forecast calories and macros.
 - The shopping list and copy action account for items marked as available. Availability is a checkbox, not a quantity tracker.
 - Dish search now shows clickable results and a clear no-match message without requiring users to open the dropdown.
+
+## v66 · Top up to target
+
+- Added an explicit preview for a filled dish plan that is short of energy. Compare an option using the current weekly list/pantry with one that adds exactly one shopping-list ingredient.
+- The planner considers energy and all macro gaps, uses bounded servings, avoids increasing already-high macros, and shows any remaining shortfall instead of forcing a fit.
+- Apply one set of additions with an undo step. Existing servings, including fixed ones, remain unchanged.

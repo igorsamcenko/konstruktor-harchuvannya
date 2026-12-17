@@ -1189,3 +1189,9 @@ body[data-meal-planner]:not([data-meal-planner=pro]) :is(#dailyBrief,#step3>deta
 .dp-search-list{display:flex;flex-wrap:wrap;gap:.35rem;margin:.4rem 0 .65rem}
 .dp-search-list .btn{max-width:100%;white-space:normal;text-align:left}
 #dpSearchCount{font-size:.83rem;color:var(--ink-2);margin:.25rem 0}
+
+.dp-topup{border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline);padding:.65rem 0;margin:.8rem 0}
+.dp-topup-grid{display:grid;gap:.65rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.dp-topup-grid h5{margin:.15rem 0 .55rem;font-size:1rem}
+.dp-topup-grid ul{padding-inline-start:1.2rem;margin:.35rem 0}
+.dp-topup-grid small{color:var(--ink-2)}

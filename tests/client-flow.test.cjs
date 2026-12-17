@@ -264,6 +264,61 @@ async function main(){
     await dish.locator('[data-dp-mode=pro]').click();
     assert(await dish.locator('#mealsWrap').isVisible());
     assert.deepEqual(errors,[]);
+    const top=await browser.newPage({viewport:{width:390,height:844}});
+    top.on('pageerror',e=>errors.push(e));
+    await top.goto(url);
+    await top.locator('#forMe').click();
+    for(let i=0;i<3;i++)await top.locator('#wizardNext').click();
+    const readTop=()=>top.evaluate(()=>state.dishDraft.days[state.activeDay]);
+    await top.evaluate(()=>{
+      const calc=calcTargets;
+      calcTargets=(...args)=>({...calc(...args),kcal:3580,prot:146,fat:107,carb:508,fib:38});
+      const r=(id,g)=>({id,g,lock:true});
+      state.dishDraft.days[state.activeDay]={
+        b:[r('m03',300),r('c13',75)],s1:[r('r02',160),r('p01',170)],
+        l:[r('p20',120),r('c04',150),r('c01',150)],d:[r('s13',100)],sw:[]};
+      dishPlanner.render();
+    });
+    const unchanged=await readTop();
+    assert.match(await top.locator('.dp-macros').first().innerText(),/2620/);
+    await top.locator('[data-dp=topup]').click();
+    const options=top.locator('#dpTopUpOptions');
+    assert(await options.isVisible());
+    assert.deepEqual(await readTop(),unchanged);
+    const fromPlan=options.locator('[data-dp-topup="0"]');
+    const oneNew=options.locator('[data-dp-topup="1"]');
+    assert(await fromPlan.isVisible());
+    assert(await oneNew.isVisible());
+    assert.equal(await fromPlan.locator('.dp-cart-impact').getAttribute('data-cart-added'),'0');
+    assert.equal(await oneNew.locator('.dp-cart-impact').getAttribute('data-cart-added'),'1');
+    const newTotals=(await oneNew.locator('.dp-macros dd b').allTextContents()).map(x=>Number(x.replace(',','.')));
+    assert(newTotals[0]>3050&&newTotals[0]<=3615,'meaningful energy gain without overshooting');
+    assert(newTotals[1]<=151&&newTotals[2]<=112&&newTotals[3]<=520,'macro tolerances');
+    assert(await oneNew.locator('li > small').count()>=2);
+    const totalBefore=(await top.locator('.dp-macros dd b').first().innerText());
+    const resultBefore=await top.locator('[data-dp-stock]').count();
+    await oneNew.locator('[data-dp=topup-apply]').click();
+    const after=await readTop();
+    for(const id in unchanged)assert.deepEqual(after[id].slice(0,unchanged[id].length),unchanged[id]);
+    assert.equal(await top.locator('[data-dp-stock]').count(),resultBefore+1);
+    assert.equal(Number(await top.locator('.dp-macros dd b').first().innerText()),newTotals[0]);
+    await top.locator('[data-dp=undo]').click();
+    assert.deepEqual(await readTop(),unchanged);
+    assert.equal(await top.locator('.dp-macros dd b').first().innerText(),totalBefore);
+    await top.evaluate(()=>{
+      state.dishDraft.days[state.activeDay]={b:[{id:'f02',g:330,lock:true}],l:[],d:[]};
+      dishPlanner.render();
+    });
+    const highFat=await readTop();
+    await top.locator('[data-dp=topup]').click();
+    for(const card of await top.locator('[data-dp-topup]').all()){
+      const fats=Number(await card.locator('.dp-macros dd b').nth(2).innerText());
+      assert(fats<=331.3,'do not materially increase a macro already above target');
+    }
+    assert.deepEqual(await readTop(),highFat);
+    assert(await top.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(errors,[]);
+    console.log('Top-up: frozen screenshot scenario, two previews, limits, cart delta, atomic apply and undo passed');
     console.log('Dish modes, recipe math, fixed dish, generated menu, custom recipe, persistence and exclusions passed');
 
 

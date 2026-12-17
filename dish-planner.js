@@ -360,6 +360,131 @@ const dishPlanner = (() => {
       (removed.length?' · −'+removed.length+tr(' зі списку',' from list'):'')+
       (more?'<small>'+tr('Кількість уже запланованих продуктів може зрости.','You may need more of items already on the list.')+'</small>':'')+'</p>';
   }
+  // Additive completion for a filled day. Never change an existing row to make the math fit.
+  function topUpOptions(day,di,t){
+    const before=total(day), gap=t.kcal-before.k;
+    const empty=[null,null];
+    if(!before.k||gap<50||idsOf(day).some(r=>!item(r)))return empty;
+    const planned=weeklyCart(di,day), stocked=new Set([...planned.keys(),...draft().pantry]);
+    const goal=target(t);
+    // These are planning tolerances, not medical limits. Never materially increase
+    // a macro that was already over its target before opening the preview.
+    const allowed={k:t.kcal+Math.min(35,t.kcal*0.01)};
+    for(const key of ['p','f','cb']){
+      const slack=Math.max(1,Math.min(key==='cb'?12:5,goal[key]*0.05));
+      allowed[key]=before[key]>=goal[key]?before[key]+1.5:goal[key]+slack;
+    }
+    const within=x=>['k','p','f','cb'].every(k=>x[k]<=allowed[k]+1e-7);
+    const rank=x=>{
+      const d=k=>Math.max(0,goal[k]-x.tot[k])/Math.max(1,goal[k]);
+      const energy=Math.abs(x.tot.k-t.kcal)/Math.max(1,gap);
+      const fatMin=Math.max(t.fatMin||0,0.2*x.tot.k/9);
+      return 2.4*energy**2+3.3*d('p')**2+1.25*d('f')**2+0.65*d('cb')**2+0.45*d('fb')**2+
+        0.7*(Math.max(0,fatMin-x.tot.f)/Math.max(1,t.fat))**2+0.006*x.list.length;
+    };
+    const mids=getPlan().filter(m=>m.id!=='sw'&&rows(day,m.id).length<14);
+    if(!mids.length)return empty;
+    const common=[...presets,'p20','f03','f04','f05','f06','f07','f08','f19','f21','f29','c10','c14','c25'];
+    const ids=[...new Set([...idsOf(day).map(r=>r.id),...stocked,...common])];
+    const picks=[];
+    for(const id of ids){
+      const p=get(id);
+      if(!p||!available(p)||(!p.recipe&&(p.c==='sweet'||p.manualOnly||p.season))||!limitAllows(p,di,day))continue;
+      const sample=item({id,g:100});
+      if(!sample||sample.tot.k<20)continue;
+      const need=cartParts({id,g:100},sample).map(([key])=>key).filter(key=>!stocked.has(key));
+      if(need.length>1)continue;
+      const [usualMin,usualMax]=rawBounds(p);
+      const hi=p.oil?Math.min(15,usualMax):p.dish?Math.min(420,usualMax):p.dry?Math.min(100,usualMax):Math.min(240,usualMax);
+      const lo=p.oil?5:Math.min(hi,usualMin);
+      const fits={k:allowed.k-before.k,p:allowed.p-before.p,f:allowed.f-before.f,cb:allowed.cb-before.cb};
+      const byMacro=Math.min(hi,...['k','p','f','cb'].map(k=>sample.tot[k]>0?100*fits[k]/sample.tot[k]:Infinity));
+      if(byMacro<lo)continue;
+      const step=p.oil?1:5;
+      const portions=new Set([lo,...[0.32,0.55,0.77,1].map(x=>Math.floor(byMacro*x/step)*step)]);
+      for(let g of portions){
+        if(p.u&&p.iw)g=snapUnitGrams(p,g,lo,hi);
+        if(!isGram(g)||g<lo||g>hi)continue;
+        const n=sum(zero(),sample.tot,g/100);
+        if(n.k<18||!within(sum(before,n)))continue;
+        picks.push({row:{id,g,lock:false},p,n,needs:need[0]||null});
+      }
+    }
+    if(!picks.length)return empty;
+    // Search small bundles with and without a single new ingredient. Preserve a
+    // separate frontier for no-purchase candidates so the other branch cannot crowd it out.
+    const start={tot:before,list:[],newKey:null};
+    let beam=[start];
+    const best=[null,null];
+    const keyOf=x=>x.list.map(a=>a.row.id+':'+a.row.g).sort().join('|');
+    for(let depth=1;depth<=(gap>=420?3:2);depth++){
+      const next=[new Map(),new Map()];
+      for(const node of beam)for(const p of picks){
+        if(node.list.some(q=>q.row.id===p.row.id||(q.p.oil&&p.p.oil)))continue;
+        if(node.newKey&&p.needs&&node.newKey!==p.needs)continue;
+        const tot=sum(node.tot,p.n);
+        if(!within(tot))continue;
+        const x={tot,list:[...node.list,p],newKey:node.newKey||p.needs};
+        const branch=Number(!!x.newKey), key=keyOf(x);
+        if(next[branch].has(key))continue;
+        x.s=rank(x);
+        next[branch].set(key,x);
+      }
+      beam=[];
+      for(let i=0;i<2;i++){
+        const ranked=[...next[i].values()].sort((a,b)=>a.s-b.s);
+        const winner=ranked[0];
+        if(winner&&winner.tot.k-before.k>=Math.min(60,gap*0.32)&&(!best[i]||winner.s<best[i].s))best[i]=winner;
+        beam.push(...ranked.slice(0,30));
+      }
+      if(!beam.length)break;
+    }
+    return best.map(x=>{
+      if(!x)return null;
+      const order=['d','l','s1','s2','b'];
+      const meals=mids.slice().sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
+      const room=new Map(meals.map(m=>[m.id,14-rows(day,m.id).length]));
+      const plannedAdds=[];
+      for(const a of x.list.slice().sort((a,b)=>b.n.k-a.n.k)){
+        const preferred=a.p.oil||a.p.raw||a.p.dry?['d','l','b']:['s1','s2','b','d','l'];
+        const targetMeal=meals.filter(m=>room.get(m.id)>0).sort((a,b)=>
+          (gap>=420?Number(plannedAdds.some(e=>e.mid===a.id))-Number(plannedAdds.some(e=>e.mid===b.id)):0)
+          +0.1*(preferred.indexOf(a.id)<0?5:preferred.indexOf(a.id))-0.1*(preferred.indexOf(b.id)<0?5:preferred.indexOf(b.id)))[0];
+        if(!targetMeal)return null;
+        room.set(targetMeal.id,room.get(targetMeal.id)-1);
+        plannedAdds.push({mid:targetMeal.id,row:a.row,p:a.p});
+      }
+      return {entries:plannedAdds,after:x.tot,added:x.newKey?[x.newKey]:[],removed:[],
+        more:x.list.some(a=>cartParts(a.row,item(a.row)).some(([k])=>planned.has(k)&&!pantryHas(k)))};
+    });
+  }
+  let topUp=null;
+  function topUpKey(di,day,t){
+    // Any changed draft/target, restriction or weekly shopping context invalidates the preview.
+    return JSON.stringify([proposalSignature(di,day,t),t.fib,t.fatMin,calcTargets().calcW,state.profile.diet,
+      state.settings.strict,state.settings.powder,[...activeExcludedSet()].sort(),mealIds(),[...weeklyCart(di,day).keys()].sort()]);
+  }
+  function topUpHtml(di,day,t,tot){
+    if(!tot.k)return '';
+    const gap=t.kcal-tot.k, valid=topUp?.store===draft()&&topUp.key===topUpKey(di,day,t);
+    if(gap<50&&!valid)return '<p class="hint">'+tr('Калорії добирати не потрібно.','No energy top-up needed.')+'</p>';
+    return '<div class="dp-topup"><div class="dp-heading"><p class="hint">'+tr('До цілі: ','To target: ')+Math.max(0,Math.round(gap))+tr(' ккал',' kcal')+'</p>'+
+      '<button type="button" class="btn primary" data-dp="topup" aria-expanded="'+valid+'" aria-controls="dpTopUpOptions">'+tr('Добрати до цілі','Top up to target')+'</button></div>'+
+      '<div id="dpTopUpOptions" '+(valid?'':'hidden')+'>'+
+      (valid?'<p class="hint">'+tr('Дві альтернативи. Уже внесені порції не зміняться. Обери лише один варіант.','Two alternatives. Existing servings stay unchanged. Choose at most one.')+'</p><div class="dp-topup-grid">'+
+        topUp.options.map((x,i)=>{
+          const title=i?tr('З однією новою покупкою','One new shopping item'):tr('З того, що вже є','Use what you already have');
+          if(!x)return '<article class="dp-card"><h5>'+title+'</h5><p class="hint">'+tr('Доречного варіанта не знайдено.','No suitable option found.')+'</p></article>';
+          const rest=Math.round(t.kcal-x.after.k);
+          return '<article class="dp-card" data-dp-topup="'+i+'"><h5>'+title+'</h5><ul>'+
+            x.entries.map(({mid,row,p})=>'<li><b>'+escape(name(p))+' · '+gramsHtml(p,row.g)+'</b> <small>· '+
+              escape(getPlan().find(m=>m.id===mid).name)+'</small></li>').join('')+
+            '</ul>'+cartBadge(x)+'<p><b>'+tr('Після додавання','After adding')+'</b></p>'+nutrientHtml(x.after,t)+
+            '<p class="hint">'+(rest>0?tr('Ще залишиться: ','Still short by: ')+rest+tr(' ккал',' kcal'):
+              rest<0?tr('На ','By ')+(-rest)+tr(' ккал вище орієнтира',' kcal above target'):tr('На цілі за калоріями','On the energy target'))+'</p>'+
+            '<button type="button" class="btn primary" data-dp="topup-apply" data-index="'+i+'">'+tr('Додати цей варіант','Add this option')+'</button></article>';
+        }).join('')+'</div>':'')+'</div></div>';
+  }
   function rerender(){render();saveLocal();}
   function editDay(day,msg=''){
     undo={draft:draft(),di:state.activeDay,day:copy(draft().days[state.activeDay])};
@@ -413,7 +538,7 @@ const dishPlanner = (() => {
             (x?.recipe?recipeHtml(x.recipe,r.g,x.p):'')+'</div>';
         }).join(''):'<p class="hint">'+tr('Нічого не додано','Nothing added')+'</p>')+'</section>').join('')+'</div>'+
       '<section class="dp-card dp-balance"><h4>'+tr('Баланс дня','Daily balance')+'</h4>'+
-      nutrientHtml(tot,t)+
+      nutrientHtml(tot,t)+topUpHtml(di,day,t,tot)+
       (!tot.k?'<p class="hint">'+tr('Додайте першу страву, щоб побачити баланс.','Add your first dish to see the balance.')+'</p>':
        pending.length?'<h4>'+tr('Що можна змінити','Suggested changes')+'</h4><p class="hint">'+tr('Обирайте один варіант за раз. Це прогноз, а не зміна меню.','Choose one option at a time. This is a preview, not a change to your menu.')+'</p>'+
         '<ol class="dp-suggestions">'+pending.map((x,i)=>'<li><b>'+escape(x.label)+'</b> <span class="hint">· '+escape(getPlan().find(m=>m.id===x.mid).name)+'</span>'+
@@ -481,6 +606,20 @@ const dishPlanner = (() => {
       const b=e.target.closest('button[data-dp]');if(!b||!activeMode()||planBlock())return;
       const {dp,mid}=b.dataset, n=+(b.dataset.index??-1), di=state.activeDay, day=draft().days[di]||{};
       if(dp==='pick'){openPicker(mid,n);return;}
+      if(dp==='topup'){
+        const t=calcTargets(),key=topUpKey(di,day,t);
+        topUp=topUp?.store===draft()&&topUp.key===key?null:{store:draft(),key,options:topUpOptions(day,di,t)};
+        render();box.querySelector('[data-dp=topup]')?.focus();return;
+      }
+      if(dp==='topup-apply'&&topUp?.store===draft()&&topUp.key===topUpKey(di,day,calcTargets())){
+        const option=topUp.options[n];
+        if(!option)return;
+        const updated={...day};
+        for(const {mid,row} of option.entries)updated[mid]=[...rows(updated,mid),row];
+        topUp=null;editDay(updated,tr('Доповнення додано. Початкові порції не змінено.','Added. Original servings were not changed.'));
+        box.querySelector('.dp-balance')?.scrollIntoView({block:'nearest'});
+        return;
+      }
       if(dp==='fill'){
         if(idsOf(day).some(r=>!item(r))){notice=tr('Спершу замініть недоступні позиції.','Replace unavailable items first.');render();return;}
         const result=autoFill(day,di,calcTargets());
