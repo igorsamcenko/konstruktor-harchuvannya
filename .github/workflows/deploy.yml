@@ -40,12 +40,11 @@ jobs:
         env:
           NUTRI_BROWSER_CHANNEL: chrome
 
-  deploy:
+  build:
     needs: [check, client-browser]
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      type: ${{ steps.source.outputs.type }}
     steps:
       - name: Check Pages source
         id: source
@@ -66,6 +65,16 @@ jobs:
         if: steps.source.outputs.type == 'workflow'
         with:
           path: .
+
+  # Окрема задача, бо deploy-pages у тій самій задачі, що й завантаження,
+  # іноді ще не бачить щойно завантажений архів.
+  deploy:
+    needs: build
+    if: needs.build.outputs.type == 'workflow'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
-        if: steps.source.outputs.type == 'workflow'
         uses: actions/deploy-pages@v5
