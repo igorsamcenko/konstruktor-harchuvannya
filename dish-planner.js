@@ -289,12 +289,88 @@ const dishPlanner = (() => {
       score(x.tot,t)<=score(actual,t)+0.018);
     return acceptable||normal;
   }
-  function fillVariants(day,di,t,simplify){
+  const weekModes={
+    rot2:['Простіше готувати','Less cooking','Два меню чергуються, щоб спростити готування й покупки.','Rotate two menus to simplify cooking and shopping.'],
+    rot3:['Збалансоване меню · рекомендовано','Balanced menu · recommended','Три меню чергуються протягом тижня.','Rotate three menus across the week.'],
+    vary:['Щодня щось нове','Something new every day','Підбираємо різні страви; обмеження й цілі харчування важливіші за різноманітність.','Vary dishes while honoring restrictions and nutrition targets.'],
+    batch:['Готую на 2 порції','Cook two portions','За можливості вечеря повторюється на обід наступного дня.','Reuse dinner as the next day’s lunch when compatible.']
+  };
+  const weekMode=()=>Object.hasOwn(weekModes,state.settings.weekMode)?state.settings.weekMode:'rot3';
+  const mealKey=(day,mid)=>rows(day,mid).map(r=>r.id).sort().join('+');
+  // Swapping the same lunch and dinner is not a new menu.
+  const dayKey=day=>{
+    return getPlan().filter(m=>!['l','d','sw'].includes(m.id)).map(m=>mealKey(day,m.id)).join('|')+
+      '|'+['l','d'].map(mid=>mealKey(day,mid)).sort().join('|');
+  };
+  function weekContext(di,mode){
+    const history=new Map(), families=new Map();
+    const prior=draft().days.slice(0,di);
+    for(const day of prior){
+      for(const id of new Set(['b','l','d'].flatMap(mid=>rows(day,mid).filter(r=>get(r.id)?.dish).map(r=>r.id))))
+        history.set(id,1+(history.get(id)||0));
+      for(const key of usedKeys(['l','d'].flatMap(mid=>rows(day,mid))))families.set(key,1+(families.get(key)||0));
+    }
+    return {mode,history,families,prior};
+  }
+  function weeklyCost(week,di,mid,list,families){
+    if(!week)return 0;
+    const {mode,history,prior}=week;
+    const recipeCount=list.reduce((n,r)=>n+(history.get(r.id)||0),0);
+    const excess=list.reduce((n,r)=>n+Math.max(0,(history.get(r.id)||0)-(mode==='vary'?1:mode==='rot3'?2:3)),0);
+    const prev=prior[di-1], prev2=prior[di-2];
+    const same=prev&&mealKey(prev,mid)===mealKey({[mid]:list},mid);
+    const three=same&&mid==='b'&&prev2&&mealKey(prev2,'b')===mealKey(prev,'b');
+    if(mid.startsWith('s'))return mode==='vary'&&same ? .01 : 0;
+    const core=mid==='b'?[]:[...new Set(families)].filter(id=>['protein','carb','dairy'].includes(ingredient(id)?.c)||['lentils','cheese'].includes(id));
+    const use=core.reduce((n,k)=>n+(week.families.get(k)||0),0);
+    return (three ? .27 : 0)+(mode==='vary' ? .033*recipeCount+.10*excess+.012*use:
+      .014*recipeCount+.055*excess+.009*use)+(same ? .018 : 0);
+  }
+  function canReuse(list,di,day){
+    let checked=day;
+    const added=[];
+    // Use a temporary slot for counts only; the actual day is not changed.
+    for(const r of list){
+      if(!item(r)||!limitAllows(get(r.id),di,checked))return false;
+      added.push(r);checked={...day,sw:[...rows(day,'sw'),...added]};
+    }
+    return true;
+  }
+  function fillWeekDay(day,di,t,mode,anchors,seen){
+    const week=weekContext(di,mode), simple=draft().simpleShopping;
+    const original=day;
+    if(mode==='batch'&&di>0&&!state.settings.cold&&!rows(day,'l').length&&!isDone(di,'l')){
+      const batch=rows(draft().days[di-1],'d');
+      if(batch.length&&canReuse(batch,di,day))
+        day={...day,l:copy(batch).map(r=>({...r,lock:false}))};
+    }
+    const width=mode==='rot2'?2:mode==='rot3'?3:0;
+    const reference=width?anchors[di%width]:null;
+    if(reference){
+      for(const m of getPlan()){
+        if(m.id==='sw'||rows(day,m.id).length||isDone(di,m.id))continue;
+        const list=rows(reference,m.id);
+        const third=m.id==='b'&&di>1&&mealKey(reference,'b')===mealKey(week.prior[di-1],'b')&&mealKey(reference,'b')===mealKey(week.prior[di-2],'b');
+        if(list.length&&!third&&canReuse(list,di,day))day={...day,[m.id]:copy(list).map(r=>({...r,lock:false}))};
+      }
+    }
+    const base=autoFill(original,di,t);
+    const completed=completePartials(day,di,t);
+    const candidates=fillVariants(completed,di,t,simple,week);
+    const enough=(x,ref=base)=>!x.stopped&&
+      Math.abs(x.tot.k-t.kcal)<=Math.max(.075*t.kcal,Math.abs(ref.tot.k-t.kcal)+.035*t.kcal)&&
+      x.tot.p>=Math.min(ref.tot.p-.07*t.prot,.9*t.prot)&&
+      x.tot.f>=Math.min(ref.tot.f-3,.95*(t.fatMin||0))&&x.tot.fb>=Math.min(ref.tot.fb-3,.87*t.fib)&&
+      score(x.tot,t)<=score(ref.tot,t)+.10;
+    const viable=candidates.filter(x=>enough(x));
+    return (mode==='vary'||(width&&!reference)?viable.find(x=>!seen.has(dayKey(x.day))):null)||viable[0]||base;
+  }
+  function fillVariants(day,di,t,simplify,week=null){
     const plan=getPlan(), missing=plan.filter(m=>m.id!=='sw'&&!isDone(di,m.id)&&!rows(day,m.id).length);
     const initial=total(day);
     if(!missing.length)return [{day,tot:initial,stopped:false}];
     const existingCart=new Set(simplify?[...weeklyCart(di,day).keys(),...draft().pantry]:[]);
-    let beam=[{day:copy(day),tot:initial,s:0,added:new Set()}], fraction=0;
+    let beam=[{day:copy(day),tot:initial,s:0,w:0,added:new Set()}], fraction=0;
     let stopped=false;
     const remaining=Math.max(0,t.kcal-initial.k), remainderShare=missing.reduce((n,m)=>n+m.share,0);
     for(const m of missing){
@@ -324,9 +400,11 @@ const dishPlanner = (() => {
         return [{list, families:families.flat(),tot:items.reduce((a,x)=>sum(a,x.tot),zero()),
           newKeys:simplify?list.flatMap((r,i)=>cartParts(r,items[i]).map(([id])=>id)).filter(id=>!existingCart.has(id)):[]}];
       });
+      if(week)for(const candidate of candidates)
+        candidate.w=weeklyCost(week,di,m.id,candidate.list,candidate.families);
       for(const node of beam){const dailyKeys=usedKeys(idsOf(node.day));
-      for(const {list,tot,newKeys,families} of candidates){
-        if(list.some(r=>!limitAllows(get(r.id),di,node.day)))continue;
+      for(const {list,tot,newKeys,families,w:weekly=0} of candidates){
+        if(list.some(r=>get(r.id)?.maxPerWeek)&&!canReuse(list,di,node.day))continue;
         const after=sum(node.tot,tot);
         if(after.k>t.kcal*1.06)continue;
         const existing=idsOf(node.day);
@@ -336,12 +414,13 @@ const dishPlanner = (() => {
           0.028*duplicates(families,dailyKeys)+(families.includes('cheese')&&dailyKeys.has('cheese') ? .10 : 0);
         const added=newKeys.length?new Set([...node.added,...newKeys]):node.added;
         // Small, bounded preference. A substantially better-balanced menu still wins.
-        next.push({day:{...node.day,[m.id]:list},tot:after,added,s:fit+Math.min(10,added.size)*0.004});
+        const w=node.w+weekly;
+        next.push({day:{...node.day,[m.id]:list},tot:after,added,w,s:fit+w+Math.min(10,added.size)*0.004});
       }
       }
       if(!next.length){stopped=true;continue;}
       next.sort((a,b)=>a.s-b.s);
-      beam=[...new Map(next.map(n=>[idsOf(n.day).map(x=>x.id+':'+x.g).join('/'),n])).values()].sort((a,b)=>a.s-b.s).slice(0,10);
+      beam=[...new Map(next.map(n=>[idsOf(n.day).map(x=>x.id+':'+x.g).join('/'),n])).values()].sort((a,b)=>a.s-b.s).slice(0,week?26:10);
     }
     return beam.map(({day,tot})=>({day,tot,stopped}));
   }
@@ -509,6 +588,7 @@ const dishPlanner = (() => {
     return (shopping&&!Number.isInteger(n)?'≈ ':'')+display.toLocaleString(window.nutriLanguage==='en'?'en':'uk')+' '+u.label;
   };
   const portionExact=(p,g)=>{const s=portionText(p,g,true),exact=gramsHtml(p,g);return s===exact?s:s+' ('+exact+')';};
+  const buyPortion=(p,g)=>p.i==='p18'?Math.max(1,Math.ceil(g/55-1e-9))+' '+tr('шт.','pcs'):portionExact(p,g);
   function pickerQuantity(p,g=null){
     const f=byId('dpChoose'), u=houseUnit(p);
     g=g??(p?defaultServing(p):null);
@@ -737,6 +817,8 @@ const dishPlanner = (() => {
     const can=canEdit();
     box.hidden=professional;
     byId('dpShopping').hidden=professional;
+    byId('sWeekMode').closest('label').hidden=enabled;
+    byId('weekModeHint').hidden=enabled;
     modes.querySelectorAll('[data-dp-mode]').forEach(b=>{
       b.setAttribute('aria-pressed',String(b.dataset.dpMode===draft().mode));
       b.textContent=tr(...titles[b.dataset.dpMode]);
@@ -766,7 +848,9 @@ const dishPlanner = (() => {
        (weekEmpty||draft().mode==='auto'?'<button type="button" class="btn" data-dp="week">'+tr('Скласти меню на весь тиждень','Plan the whole week')+'</button>':''):'')+
        '<button type="button" class="btn" data-dp="extra">'+tr('+ Поза планом','+ Off-plan food')+'</button>'+
        (availableUndo&&can?'<button type="button" class="btn" data-dp="undo">'+tr('Скасувати зміну','Undo change')+'</button>':'')+'</div>'+
-       (can?'<details class="dp-more dp-menu-options" '+(menuOptionsOpen?'open':'')+'><summary>'+tr('Налаштування меню','Menu options')+'</summary><label class="dp-simple"><input type="checkbox" data-dp="simple" '+(draft().simpleShopping?'checked':'')+'> '+tr('Прості покупки','Simple shopping')+'</label></details>':'')+'</section>'+
+       (can?'<details class="dp-more dp-menu-options" '+(menuOptionsOpen?'open':'')+'><summary>'+tr('Налаштування меню','Menu options')+'</summary><label class="f">'+tr('Як вам зручніше харчуватися?','How would you like to plan your meals?')+
+       '<select data-dp="week-mode">'+Object.entries(weekModes).filter(([k])=>k!=='batch'||weekMode()==='batch').map(([k,l])=>'<option value="'+k+'"'+(k===weekMode()?' selected':'')+'>'+tr(l[0],l[1])+'</option>').join('')+
+       '</select><span class="hint">'+tr(...weekModes[weekMode()].slice(2))+'</span></label><label class="dp-simple"><input type="checkbox" data-dp="simple" '+(draft().simpleShopping?'checked':'')+'> '+tr('Прості покупки','Simple shopping')+'</label></details>':'')+'</section>'+
        '<p class="hint" role="status">'+escape(notice)+'</p>'+
       (rejected?'<p class="notice">'+tr('Деякі позиції більше не відповідають обмеженням. Вони не враховані в підсумку та покупках.','Some items no longer match your restrictions. They are excluded from totals and shopping.')+'</p>':'')+
       (isIssued()&&!picked.length?'<div class="dp-card dp-empty-day">'+tr('На цей день меню ще не складено.','There is no plan for this day yet.')+'</div>':
@@ -815,7 +899,7 @@ const dishPlanner = (() => {
     byId('dpShopping').innerHTML='<h3>'+tr('Покупки для плану зі страв','Dish-plan shopping')+'</h3>'+
       '<p class="hint">'+tr('Потрібно купити: ','To buy: ')+buy.length+' / '+list.length+tr(' позицій плану',' planned items')+'</p>'+
       (list.length?'<ul class="dp-shopping">'+list.map(([p,g])=>'<li><label><input type="checkbox" data-dp-stock="'+escape(p.i)+'"'+(pantryHas(p.i)?' checked':'')+
-        '> <span>'+escape(name(p))+'</span></label><b>'+portionExact(p,g)+'</b></li>').join('')+'</ul>'+
+        '> <span>'+escape(name(p))+'</span></label><b>'+buyPortion(p,g)+'</b></li>').join('')+'</ul>'+
         '<button class="btn" type="button" data-dp-copy '+(buy.length?'':'disabled')+'>'+tr('Скопіювати, що купити','Copy items to buy')+'</button>':
         '<p class="hint">'+tr('Список з’явиться, коли ви додасте страви.','Add dishes to populate the list.')+'</p>')+
       '<details class="dp-pantry" '+(pantryOpen?'open':'')+'><summary>'+tr('Що є вдома','What I have at home')+' · '+pantry.length+'</summary>'+
@@ -870,7 +954,7 @@ const dishPlanner = (() => {
     byId('dpModes').addEventListener('click',e=>{
       const b=e.target.closest('[data-dp-mode]');
       if(!b||isClient()||!titles[b.dataset.dpMode])return;
-      draft().mode=b.dataset.dpMode;notice='';renderAll();
+      draft().mode=b.dataset.dpMode;notice='';syncFormFromState();renderAll();
     });
     const box=byId('dishPlanner');
     box.addEventListener('click',e=>{
@@ -927,16 +1011,22 @@ const dishPlanner = (() => {
       }
       if(dp==='week'){
         const source=copy(draft().days),t=calcTargets();
+        const mode=weekMode(),anchors=[],seen=new Set();
         let incomplete=0;
         for(const [idx,planned] of draft().days.entries()){
           if(idsOf(planned).some(r=>!item(r))){incomplete++;continue;}
-          const result=autoFill(planned,idx,t);
+          const result=fillWeekDay(planned,idx,t,mode,anchors,seen);
           draft().days[idx]=result.day;
+          if(!result.stopped&&mandatory().every(m=>rows(result.day,m.id).length)){
+            seen.add(dayKey(result.day));anchors[idx]=result.day;
+          }
           if(result.stopped)incomplete++;
         }
         if(JSON.stringify(source)!==JSON.stringify(draft().days))undo={draft:draft(),days:source};
         notice=incomplete?tr('Не всі прийоми можна заповнити без порушення цілі або обмежень.','Some meals could not be filled within your goals or restrictions.')+
           ' '+tr('Перевірте дні: ','Review days: ')+incomplete:tr('Тиждень доповнено без зміни обраних страв.','Week filled without changing selected dishes.');
+        const expected={rot2:2,rot3:3,vary:7}[mode];
+        if(expected&&seen.size<expected)notice+=' '+tr('Різних меню: ','Distinct menus: ')+seen.size+' / '+expected+'. '+tr('Збережені страви й обмеження мають пріоритет.','Existing dishes and restrictions take priority.');
         muted='';rerender();
       }
       if(dp==='undo'&&undo?.draft===draft()&&(undo.days||undo.di===di)){
@@ -953,6 +1043,11 @@ const dishPlanner = (() => {
 
     });
     box.addEventListener('change',e=>{
+      const mode=e.target.closest('select[data-dp=week-mode]');
+      if(mode&&canEdit()&&!planBlock()&&Object.hasOwn(weekModes,mode.value)){
+        state.settings.weekMode=mode.value;menuOptionsOpen=true;rerender();
+        box.querySelector('[data-dp=week-mode]')?.focus();return;
+      }
       const b=e.target.closest('input[data-dp]');if(!b||!canEdit()||planBlock()||isDone(state.activeDay,b.dataset.mid))return;
       if(b.dataset.dp==='simple'){draft().simpleShopping=b.checked;rerender();byId('dishPlanner').querySelector('[data-dp=simple]')?.focus();return;}
       const {dp,mid,index}=b.dataset, day=draft().days[state.activeDay], list=rows(day,mid), r=list[+index];if(!r)return;
@@ -1051,7 +1146,7 @@ const dishPlanner = (() => {
       const b=e.target.closest('[data-dp-copy]'), list=shopping().filter(([p])=>!pantryHas(p.i));
       if(!b||!list.length)return;
       try{
-        await navigator.clipboard.writeText(list.map(([p,g])=>name(p)+' — '+portionExact(p,g)).join('\n'));
+        await navigator.clipboard.writeText(list.map(([p,g])=>name(p)+' — '+buyPortion(p,g)).join('\n'));
         b.textContent=tr('Скопійовано','Copied');
       }catch{b.textContent=tr('Копіювання недоступне','Copy unavailable');}
     });
@@ -1117,7 +1212,7 @@ const dishPlanner = (() => {
         })).join('')+'</tbody></table></section>';
     }).join('');
     byId('printView').innerHTML=heading+note+lines+'<h3>'+tr('Продукти на тиждень','Weekly ingredients')+'</h3><ul>'+
-      shopping().map(([p,g])=>'<li>'+escape(name(p))+' · '+gramsHtml(p,fmtN(g))+'</li>').join('')+'</ul>';
+      shopping().map(([p,g])=>'<li>'+escape(name(p))+' · '+buyPortion(p,g)+'</li>').join('')+'</ul>';
   }
   return {sanitize,render,activeMode,initialize,diary,inactiveMeals,transferInactive,setMode:mode=>{draft().mode=mode;}};
 })();

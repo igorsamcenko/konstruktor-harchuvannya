@@ -450,6 +450,68 @@ async function main(){
     assert(await b68.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'cards fit narrow phone layout');
     assert.deepEqual(errors,[]);
     console.log('v68: completes a cheese-only meal, preserves grams, hides editing, optional dessert, day-specific messages, eggs/bread/cup conversions and 320px layout passed');
+    const weekly=await browser.newPage({viewport:{width:320,height:820}});
+    weekly.on('pageerror',e=>errors.push(e));
+    await weekly.addInitScript(()=>{
+      window.print=()=>{};
+      Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.buyText=text;}}});
+    });
+    await weekly.goto(url);
+    await weekly.locator('#forMe').click();
+    for(let i=0;i<3;i++)await weekly.locator('#wizardNext').click();
+    const weeks={};
+    for(const mode of ['rot2','rot3','vary','batch']){
+      await weekly.evaluate(mode=>{
+        state.dishDraft.days=Array.from({length:7},()=>({}));
+        state.settings.weekMode=mode==='batch'?'batch':'rot3';
+        state.dishDraft.simpleShopping=true;
+        dishPlanner.render();
+      },mode);
+      await weekly.locator('.dp-menu-options').evaluate(e=>e.open=true);
+      await weekly.locator('select[data-dp=week-mode]').selectOption(mode);
+      await weekly.locator('[data-dp=week]').click();
+      weeks[mode]=await weekly.evaluate(()=>{
+        const days=state.dishDraft.days;
+        const key=(d,m)=>d[m]?.map(r=>r.id).sort().join('+');
+        return {menus:days.map(d=>[key(d,'b'),key(d,'s1'),key(d,'s2'),...[key(d,'l'),key(d,'d')].sort()].join('|')),
+          breakfast:days.map(d=>key(d,'b')), days, targets:calcTargets().kcal, totals:dishPlanner.diary().map(d=>d.plan.k)};
+      });
+      const w=weeks[mode], unique=new Set(w.menus).size;
+      console.log('v69',mode,unique,w.totals.map(Math.round));
+      assert(w.days.every(d=>d.b?.length&&d.l?.length&&d.d?.length),mode+': all main meals present');
+      assert(w.totals.every(k=>Math.abs(k/w.targets-1)<0.085),mode+': daily calories near target');
+      if(mode!=='batch')assert.equal(unique,{rot2:2,rot3:3,vary:7}[mode],mode+': distinct menus, no relabelled lunch/dinner swaps');
+      assert(!w.breakfast.some((x,i)=>i>1&&x===w.breakfast[i-1]&&x===w.breakfast[i-2]),mode+': avoid three consecutive equal breakfasts');
+    }
+    assert(weeks.batch.days.slice(1).filter((d,i)=>JSON.stringify(d.l)===JSON.stringify(weeks.batch.days[i].d)).length>=4,'batch reuses previous dinners for lunches');
+    await weekly.evaluate(()=>{
+      state.settings.weekMode='vary';
+      state.dishDraft.simpleShopping=false;
+      state.dishDraft.days=Array.from({length:7},(_,i)=>i===0?{b:[{id:'f13',g:30,lock:true}]}:{});
+      dishPlanner.render();
+    });
+    const beforeWeek=await weekly.evaluate(()=>state.dishDraft.days);
+    await weekly.locator('[data-dp=week]').click();
+    const preserved=await weekly.evaluate(()=>state.dishDraft.days[0].b[0]);
+    assert.deepEqual(preserved,beforeWeek[0].b[0],'weekly rotation preserves a manually entered ingredient');
+    await weekly.locator('[data-dp=undo]').click();
+    assert.deepEqual(await weekly.evaluate(()=>state.dishDraft.days),beforeWeek,'undo restores the whole week');
+    await weekly.evaluate(()=>{
+      state.dishDraft.days=Array.from({length:7},(_,i)=>i===0?{b:[{id:'p18',g:1359,lock:true}]}:{});
+      state.settings.weekMode='vary';
+      dishPlanner.render();
+    });
+    const buyEggs=weekly.locator('[data-dp-stock=p18]').locator('../..');
+    assert.match(await buyEggs.innerText(),/25 шт\./);
+    assert.doesNotMatch(await buyEggs.innerText(),/1359|24[,.]/);
+    await weekly.locator('[data-dp-copy]').click();
+    assert.match(await weekly.evaluate(()=>window.buyText),/Яйця курячі — 25 шт\./);
+    await weekly.locator('[data-dp-print]').click();
+    assert.match(await weekly.locator('#printView li').filter({hasText:'Яйця курячі'}).innerText(),/25 шт\./);
+    assert.equal(await weekly.evaluate(()=>state.dishDraft.days[0].b[0].g),1359,'purchases must not round the actual plan');
+    assert(await weekly.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'week settings fit a 320px viewport');
+    assert.deepEqual(errors,[]);
+    console.log('v69: real week modes, batch reuse and whole-unit shopping in app, copy and print passed');
     console.log('Unified dish plan, snack move, aliases/default portions, print, client link and isolated food diary passed');
 
 
