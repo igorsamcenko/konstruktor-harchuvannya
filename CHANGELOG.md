@@ -115,3 +115,10 @@
 - Optional day-level balancing previews portions, ingredient changes, sides, snacks and near-isocaloric substitutions. Changes only apply on confirmation.
 - Recipe macros now derive from ingredient amounts and declared cooked yield; added 13 dish templates and a custom recipe editor. Dish drafts have a separate weekly shopping list and participate in existing opt-in local saving / JSON backup.
 - Existing professional menu, issued links, diary and PDF continue to use their original workflows.
+
+## v65 · Simpler shopping
+
+- Dish plans favor ingredients already present in the week or marked as available at home. The preference is optional and does not change fixed portions or exclusions.
+- Each balancing suggestion shows the net change to the weekly shopping list, separately from forecast calories and macros.
+- The shopping list and copy action account for items marked as available. Availability is a checkbox, not a quantity tracker.
+- Dish search now shows clickable results and a clear no-match message without requiring users to open the dropdown.

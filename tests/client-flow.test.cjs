@@ -160,7 +160,10 @@ async function main(){
     console.log('Wizard, both replacement modes, diary, reload and responsive layouts passed');
     const dish=await browser.newPage({viewport:{width:390,height:844}});
     dish.on('pageerror',e=>errors.push(e));
-    await dish.addInitScript(()=>{window.confirm=()=>true;});
+    await dish.addInitScript(()=>{
+      window.confirm=()=>true;
+      Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedCart=text;}}});
+    });
     await dish.goto(url);
     await dish.locator('#forMe').click();
     for(let i=0;i<3;i++)await dish.locator('#wizardNext').click();
@@ -169,8 +172,13 @@ async function main(){
     const day=()=>dish.evaluate(()=>state.dishDraft.days[state.activeDay]);
     const picker=dish.locator('#dpChoose');
     await dish.locator('[data-dp=pick][data-mid=l]').click();
-    await picker.locator('[name=query]').fill('плов');
-    await picker.locator('[name=food]').selectOption('m11');
+    await picker.locator('[name=query]').fill('філ');
+    assert(await picker.getByRole('button',{name:'Куряче філе',exact:true}).isVisible());
+    await picker.locator('[name=query]').fill('zzyy-notfound');
+    assert.match(await picker.locator('#dpSearchCount').innerText(),/Нічого не знайдено/);
+    await picker.locator('[name=query]').fill('КУРКОЮ плов');
+    await picker.getByRole('button',{name:'Плов з куркою',exact:true}).click();
+    assert.equal(await picker.locator('[name=food]').inputValue(),'m11');
     await picker.locator('[name=grams]').fill('350');
     await picker.locator('button[type=submit]').click();
     assert.deepEqual((await day()).l,[{id:'m11',g:350,lock:false}]);
@@ -229,6 +237,27 @@ async function main(){
     await dish.locator('[data-dp=undo]').click();
     assert.deepEqual(await day(),adjusted);
 
+    assert(await dish.locator('[data-dp=simple]').isChecked());
+    assert(await dish.locator('.dp-cart-impact[data-cart-added="0"]').count()>0);
+    const beforeStock=await day();
+    await dish.locator('#dpShopping [data-dp-stock=p01]').check();
+    await dish.locator('#dpShopping [data-dp-copy]').click();
+    assert(!((await dish.evaluate(()=>window.copiedCart)).includes('Куряче філе')));
+    assert.deepEqual(await day(),beforeStock);
+    await dish.locator('#dpShopping details summary').click();
+    const stock=dish.locator('#dpStockForm');
+    await stock.locator('[name=query]').fill('Банан');
+    await stock.locator('[name=food]').selectOption('r02');
+    await stock.locator('button[type=submit]').click();
+    assert(await dish.locator('[data-dp-stock-remove=r02]').isVisible());
+    await dish.locator('[data-dp=simple]').uncheck();
+    await dish.locator('#btnSaveBrowser').click();
+    await dish.reload();
+    assert(!await dish.locator('[data-dp=simple]').isChecked());
+    assert(await dish.locator('#dpShopping [data-dp-stock=p01]').isChecked());
+    assert(await dish.evaluate(()=>state.dishDraft.pantry.includes('r02')));
+    assert.deepEqual(await day(),beforeStock);
+    await dish.locator('[data-dp=simple]').check();
     assert(await dish.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await dish.setViewportSize({width:320,height:800});
     assert(await dish.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

@@ -1177,3 +1177,15 @@
 .dp-dialog .dp-controls select{max-width:min(61vw,20rem)}
 .dp-dialog .dp-actions{margin-top:.8rem}
 body[data-meal-planner]:not([data-meal-planner=pro]) :is(#dailyBrief,#step3>details.pro-only,#undoPlan,#reviewPlan,#weekReview,#btnAutoFit,#step3 .nv-actions,#poolWarn,#daySummary,#autoFitMsg,#mealsWrap,#openPersonal,#previewPlan,#step4>.step-tag,#step4>h2,#step4>.nv-check,#step4>.hint:not(#dpLegacyNote),#shopDetails,#step4 .coach-tool,#btnPrint,#btnCopyShop,#btnShareClient,#btnShare){display:none!important}
+
+.dp-simple{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.7rem .85rem;border:1px solid var(--hairline);border-radius:12px}
+.dp-simple small,.dp-cart-impact small{color:var(--ink-2)}
+.dp-cart-impact small{display:block;margin-top:.15rem}
+.dp-shopping label{display:flex;align-items:baseline;gap:.35rem;min-width:0;overflow-wrap:anywhere}
+.dp-shopping label:has(input:checked) span{color:var(--ink-2)}
+.dp-pantry{margin:1rem 0}
+.dp-pantry summary{cursor:pointer;font-weight:600}
+.dp-pantry select{max-width:min(86vw,21rem)}
+.dp-search-list{display:flex;flex-wrap:wrap;gap:.35rem;margin:.4rem 0 .65rem}
+.dp-search-list .btn{max-width:100%;white-space:normal;text-align:left}
+#dpSearchCount{font-size:.83rem;color:var(--ink-2);margin:.25rem 0}

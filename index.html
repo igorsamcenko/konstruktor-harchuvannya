@@ -20,7 +20,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <title>Конструктор програми харчування</title>
-<link rel="stylesheet" href="./styles.css?v=64">
+<link rel="stylesheet" href="./styles.css?v=65">
 </head>
 <body data-screen="welcome">
 <header class="app">
@@ -355,7 +355,8 @@
     <form id="dpChoose">
       <h3 id="dpChooseTitle">Обрати страву</h3>
       <input type="hidden" name="meal">
-      <label>Пошук <input type="search" name="query" placeholder="Плов, сирники, борщ"></label>
+      <label>Пошук <input type="search" name="query" placeholder="Плов, сирники, борщ" aria-controls="dpSearchMatches" autocomplete="off"></label>
+      <div id="dpSearchMatches" hidden><p id="dpSearchCount" role="status"></p><div id="dpSearchList" class="dp-search-list"></div></div>
       <label>Страва або продукт <select name="food" required></select></label>
       <label>Порція <span id="dpGramLabel">г</span> <input type="number" name="grams" min="1" max="1500" inputmode="numeric" required></label>
       <div class="dp-actions"><button type="button" class="btn" id="dpChooseCancel">Скасувати</button><button type="submit" class="btn primary">Зберегти страву</button></div>
@@ -610,7 +611,7 @@
 </dialog>
 <div id="printView"></div>
 <script src="./food-data.js?v=64"></script>
-<script src="./dish-planner.js?v=64"></script>
+<script src="./dish-planner.js?v=65"></script>
 <script src="./app.js?v=64"></script>
 <script src="./i18n-ui.js?v=63"></script>
 <script src="./i18n-safety.js?v=55"></script>
