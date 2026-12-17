@@ -1212,3 +1212,23 @@ body[data-meal-planner]:not([data-meal-planner=pro]) #legacySwapStatus { display
 body[data-personal="true"]:not([data-meal-planner=pro]) .training-promo { display:none; }
 .dp-shopping { overflow-wrap:anywhere; }
 body[data-meal-planner]:not([data-meal-planner=pro]) #btnMode { display:none!important; }
+
+/* v68: client-style day cards. Exact details and editing are opt-in. */
+.dp-energy { display:grid; gap:.2rem; padding:.95rem; border:1px solid var(--hairline); border-radius:14px; background:var(--accent-soft); }
+.dp-energy strong { font-size:clamp(1.3rem,5vw,2.25rem); }
+.dp-energy span, .dp-head-macros { color:var(--ink-2); font-size:.9rem; }
+.dp-head-macros { margin:.5rem 0 .2rem; }
+.dp-edit-meal:not([hidden]) { display:grid; gap:.5rem; padding:.6rem; margin-top:.4rem; border:1px solid var(--hairline); border-radius:10px; }
+.dp-edit-meal>div { min-width:0; }
+.dp-food-info>summary { cursor:pointer; overflow-wrap:anywhere; }
+.dp-food-info>summary small { color:var(--ink-2); margin-inline-start:.35rem; white-space:nowrap; }
+.dp-row details.dp-food-info { margin:0; padding:.1rem 0; }
+.dp-card .dp-heading { align-items:flex-start; flex-wrap:wrap; gap:.45rem; }
+.dp-ellipsis { min-width:42px; }
+.dp-completion { margin-top:.55rem; }
+.dp-completion ul { padding-inline-start:1.1rem; }
+#dpUnitControl[hidden], #dpSettingsLink { display:none; }
+body[data-screen="menu"][data-personal="true"]:not([data-meal-planner="pro"]) #clientNav { display:flex; }
+body[data-personal="true"]:not([data-meal-planner="pro"]) #dpSettingsLink { display:grid; }
+.dp-card .dp-actions button { min-height:38px; }
+@media (max-width: 380px){#clientNav a{font-size:11.5px}.dp-card .dp-actions{flex-wrap:wrap}}

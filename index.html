@@ -20,7 +20,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <title>Конструктор програми харчування</title>
-<link rel="stylesheet" href="./styles.css?v=67">
+<link rel="stylesheet" href="./styles.css?v=68">
 </head>
 <body data-screen="welcome">
 <header class="app">
@@ -50,7 +50,7 @@
     </div>
   </section>
   <nav id="clientNav" aria-label="Меню">
-    <a href="#step3" id="todayLink" aria-current="location">Сьогодні</a><a href="#step4">Покупки</a><a href="#step5">Прогрес</a>
+    <a href="#step3" id="todayLink" aria-current="location">Сьогодні</a><a href="#step4">Покупки</a><a href="#step5">Прогрес</a><a href="#planBar" id="dpSettingsLink">Налаштування</a>
   </nav>
   <div id="planBar" class="nv-bar">
     <span id="saveStatus" role="status"></span>
@@ -362,6 +362,7 @@
       <div class="dp-actions" id="dpSearchFilters"><button type="button" class="btn" data-filter="popular">Популярні</button><button type="button" class="btn" data-filter="recent">Нещодавні</button><button type="button" class="btn" data-filter="favorites">Улюблені</button><button type="button" class="btn" data-filter="all">Усі</button></div>
       <select name="food" hidden aria-hidden="true" tabindex="-1"></select><p id="dpSelected" aria-live="polite"></p>
       <button type="button" class="btn" id="dpNewRecipe">+ Свій рецепт</button>
+      <label id="dpUnitControl" hidden>Одиниця <select name="measure"><option value="mass">г</option><option value="unit">Штуки</option></select><small id="dpUnitSize"></small></label>
       <label>Порція <span id="dpGramLabel">г</span> <input type="number" name="grams" min="1" max="1500" inputmode="numeric" required></label>
       <div class="dp-actions"><button type="button" class="btn" id="dpChooseCancel">Скасувати</button><button type="submit" class="btn primary">Зберегти страву</button></div>
     </form>
@@ -615,7 +616,7 @@
 </dialog>
 <div id="printView"></div>
 <script src="./food-data.js?v=67"></script>
-<script src="./dish-planner.js?v=67"></script>
+<script src="./dish-planner.js?v=68"></script>
 <script src="./app.js?v=67"></script>
 <script src="./i18n-ui.js?v=63"></script>
 <script src="./i18n-safety.js?v=55"></script>
