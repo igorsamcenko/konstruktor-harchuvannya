@@ -15,6 +15,7 @@ jobs:
       - run: node tests/safety.test.cjs
       - run: node tests/plan.test.cjs
       - run: node tests/scenarios.test.cjs
+      - run: node tests/audit.test.cjs
   client-browser:
     runs-on: ubuntu-24.04
     steps:

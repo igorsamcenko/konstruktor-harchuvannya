@@ -32,6 +32,8 @@ jobs:
               page.on('pageerror',e=>errors.push(e.message));
               const res=await page.goto(process.env.SITE);
               assert(res.ok(),String(res.status()));
+              await page.locator("#forClient").click();
+              for(let i=0;i<3;i++)await page.locator("#wizardNext").click();
               await page.locator('#mealsWrap .meal').first().waitFor();
               await page.locator('#reviewPlan').click();
               assert.equal(await page.locator('[data-review]').count(),7);

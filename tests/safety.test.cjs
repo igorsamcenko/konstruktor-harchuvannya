@@ -19,9 +19,9 @@ const progressEnd = app.indexOf('/* ============ ВИКЛЮЧЕННЯ: РЕНД�
 assert(progressStart>0&&progressEnd>progressStart,'progress render source is discoverable');
 const progressRender = app.slice(progressStart,progressEnd);
 const ids = [...documentHtml.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
-assert(documentHtml.includes('<link rel="stylesheet" href="./styles.css?v=61">') &&
-  documentHtml.includes('<script src="./food-data.js?v=60"></script>') &&
-  documentHtml.includes('<script src="./app.js?v=61"></script>') &&
+assert(documentHtml.includes('<link rel="stylesheet" href="./styles.css?v=63">') &&
+  documentHtml.includes('<script src="./food-data.js?v=63"></script>') &&
+  documentHtml.includes('<script src="./app.js?v=63"></script>') &&
   !/<script>/.test(documentHtml),
   'application CSS and JavaScript are externalized');
 assert(documentHtml.includes('Content-Security-Policy') && documentHtml.includes("script-src 'self'") &&
@@ -369,7 +369,7 @@ a.state.profile.diet = 'vegan';
 assert(a.pool('protein').length >= 4, 'vegan protein pool keeps accessible legume options');
 assert(a.pool('snackProtein').length >= 3, 'vegan snack-protein pool has usable depth');
 const veganSweets = a.pool('sweet').filter(p=>p.c==='sweet');
-assert(veganSweets.length >= 8, 'vegan sweet pool has explicit sweet products, not just fruit fallback');
+assert(veganSweets.length >= 6 && !veganSweets.some(p=>p.excludes?.includes('egg')), 'vegan sweet pool has explicit sweet products, not just fruit fallback');
 for (const p of a.pool('protein')) assert(a.dietAllows(p), 'vegan pool contains only explicitly allowed foods');
 a.genWeek();
 for (let d=0; d<7; d++) {
@@ -565,7 +565,7 @@ a.state.ui.mode = 'pro';
 
 /* Підписи балансу: клітковина й білок вище цілі — в нормі, жири «бракує» лише нижче безпечного мінімуму. */
 {
-  const balStart = app.indexOf('function devPct(');
+  const balStart = app.indexOf('function macroRow(');
   const balEnd = app.indexOf('function mealDone(');
   assert(balStart>0 && balEnd>balStart, 'balance hint source is discoverable');
   context.fmt = n => String(Math.round(n));

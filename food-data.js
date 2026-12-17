@@ -212,9 +212,9 @@ const PRODUCTS = [
 {i:'s17',c:'sweet',n:'Згущене молоко',k:320,p:7.2,f:8.5,cb:56,gb:[15,60],excludes:['lactose']},
 {i:'s18',c:'sweet',n:'Варення вишневе',k:256,p:0.5,f:0.2,cb:63,vegan:1},
 {i:'s19',c:'sweet',n:'Повидло яблучне',k:250,p:0.4,f:0.2,cb:62,vegan:1},
-{i:'s20',c:'sweet',n:'Пряники',k:364,p:5,f:3,cb:77,u:20,un:'шт.',iw:1,fb:1.5,vegan:1,excludes:['gluten']},
-{i:'s21',c:'sweet',n:'Сушки',k:339,p:11,f:1.3,cb:73,u:10,un:'шт.',iw:1,fb:2.5,vegan:1,excludes:['gluten']},
-{i:'s22',c:'sweet',n:'Бублик з маком',k:336,p:10,f:4,cb:65,fb:2.5,vegan:1,excludes:['gluten']},
+{i:'s20',c:'sweet',n:'Пряники',k:364,p:5,f:3,cb:77,u:20,un:'шт.',iw:1,fb:1.5,excludes:['gluten']},
+{i:'s21',c:'sweet',n:'Сушки',k:339,p:11,f:1.3,cb:73,u:10,un:'шт.',iw:1,fb:2.5,excludes:['gluten']},
+{i:'s22',c:'sweet',n:'Бублик з маком',k:336,p:10,f:4,cb:65,fb:2.5,excludes:['gluten']},
 {i:'s23',c:'sweet',n:'Печиво «Марія»',k:400,p:7.5,f:8.5,cb:74,u:7,un:'шт.',iw:1,fb:2,excludes:['gluten']},
 {i:'s24',c:'sweet',n:'Ірис',k:387,p:3,f:7.7,cb:76,excludes:['lactose']},
 {i:'s25',c:'sweet',n:'Торт «Київський»',k:435,p:6,f:22,cb:53,fb:2,excludes:['lactose','gluten']},
@@ -484,3 +484,47 @@ for(const [index,[yieldG,parts]] of BATCH_RECIPES.entries()){
   const tags=Object.keys(parts).flatMap(id=>PRODUCTS.find(p=>p.i===id)?.excludes||KITCHEN[id]?.slice(2)||[]);
   dish.excludes=[...new Set([...(dish.excludes||[]),...tags])];
 }
+
+/* Фільтри охоплюють і типовий склад, і можливі домішки або іншу рецептуру.
+   Назви без виробника не гарантують сталого складу. */
+const UNCERTAIN_TAGS = {
+  egg:'s08 s10 s13 s20 s21 s22 s23 s36',
+  nuts:'s01 s02 s07 s12 s13 s26 s27 s28 s29 s30 s31 s32 s36 s38 s39 s40 s48 s49',
+  lactose:'p48 c40', gluten:'c39 s12 s45 s49 p48',
+  soy:'p35 p41 p48 s01 s02 s12 s13 s16 s35 s48 s49'
+};
+for(const p of [...PRODUCTS].sort((a,b)=>Number(!!a.recipe)-Number(!!b.recipe))){
+  const tags=(p.excludes||[]).filter(t=>!['vegetarian','nonVegan'].includes(t));
+  const ingredients=Object.keys(p.recipe?.parts||{});
+  p.mayContain=tags.filter(t=>UNCERTAIN_TAGS[t]?.split(' ').includes(p.i) ||
+    (ingredients.some(id=>PRODUCTS.find(x=>x.i===id)?.mayContain?.includes(t)) &&
+     !ingredients.some(id=>PRODUCTS.find(x=>x.i===id)?.contains?.includes(t)||KITCHEN[id]?.slice(2).includes(t))));
+  p.contains=tags.filter(t=>!p.mayContain.includes(t));
+}
+
+/* Орієнтовні місяці українського врожаю або звичної доступності.
+   Відсутність запису означає цілорічний вибір. */
+const LOCAL_SEASONS = {
+  r04:[11,2],r06:[8,2],r08:[7,9],r09:[7,10],r10:[6,8],r11:[8,10],
+  r12:[5,7],r13:[6,8],r14:[6,9],r15:[7,9],r16:[7,9],r17:[10,2],
+  r20:[6,7],r21:[5,7],r22:[6,8],r23:[6,8],r34:[6,9],r35:[10,2],
+  r37:[7,9],r38:[7,9],v06:[5,10],v14:[7,10],v16:[4,6],v19:[8,3],c16:[7,9]
+};
+function culinaryProfile(p){
+  const inGroup=ids=>ids.split(' ').includes(p.i);
+  const cereal=inGroup('c04 c07 c23 c28 c39 c40 m05 m14 m21');
+  const bread=inGroup('c13 c14 c15 c25 c26 c27 c33');
+  const creamy=inGroup('p20 p21 p39 p41 vp12 d02 d03 d06 d13 d17 d19 d20 d21 d23 d24 m04 m08 m15 m22');
+  const seed=inGroup('f04 f05 f06 f07 f08 f09 f11 f19 f21 f31 f32 f33');
+  const sweet=p.c==='fruit'||p.c==='sweet'&&p.i!=='s15'||inGroup('d13 d23 d24 m05 c40');
+  const neutral=bread||seed||creamy||cereal||inGroup('vp13 c01 c02 c03 c29');
+  const taste=sweet?'sweet':neutral?'neutral':'savory';
+  const meals=p.c==='sweet'?['sw']:p.c==='fruit'?['b','s1','s2','sw']:
+    cereal||creamy?['b','s1','s2']:p.c==='veg'||p.oil?['l','d']:
+    bread||seed||p.brk||p.roles?.includes('snackProtein')?['b','s1','s2','l','d']:['l','d'];
+  const minutes=inGroup('c17 c18 c19 c24 m36')?90:p.dish?40:
+    inGroup('c04 c09 c23 p18 p19 vp14')?10:p.raw?30:p.dry?20:5;
+  const group=bread?'bread':cereal?'cereal':creamy?'creamy':seed?'seed':p.c;
+  return {group,taste,meals,minutes,months:LOCAL_SEASONS[p.i]};
+}
+for(const p of PRODUCTS)p.cuisine=culinaryProfile(p);

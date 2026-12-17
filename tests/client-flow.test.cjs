@@ -21,7 +21,7 @@ const server = createServer(async (req,res)=>{
 async function main(){
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const url = 'http://127.0.0.1:'+server.address().port+'/';
-  const browser = await chromium.launch({channel:process.env.NUTRI_BROWSER_CHANNEL || undefined});
+  const browser = await chromium.launch({executablePath:process.env.NUTRI_BROWSER_PATH,channel:process.env.NUTRI_BROWSER_CHANNEL || undefined});
   try {
     const pro = await browser.newPage();
     const errors = [];
@@ -32,6 +32,7 @@ async function main(){
       Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedLink=text;}}});
     });
     await pro.goto(url);
+    await pro.locator('#forClient').click();
     await pro.locator('#fAge').fill('16');
     await pro.locator('#fAge').blur();
     assert.equal(await pro.locator('#fAge').inputValue(),'16');
@@ -40,8 +41,10 @@ async function main(){
     await pro.locator('#fAge').fill('30');
     await pro.locator('#fAge').blur();
     assert(await pro.locator('#btnGenWeek').isEnabled());
-    await pro.locator('#exclBlock > summary').click();
+    await pro.locator('#wizardNext').click();
+    await pro.locator('#wizardNext').click();
     await pro.locator('[data-set="fish"]').click();
+    await pro.locator('#wizardNext').click();
 
     const snack = pro.locator('.product-select-btn[data-cat="snackProtein"]').first();
     await snack.click();
@@ -95,6 +98,66 @@ async function main(){
     assert.equal(pdf.subarray(0,5).toString(),'%PDF-');
     assert.deepEqual(errors,[]);
     console.log('Browser workflow: age → exclusions → manual choice → shared menu → swap → shopping → PDF passed');
+    const me=await browser.newPage({viewport:{width:360,height:800}});
+    me.on('pageerror',e=>errors.push(e));
+    await me.addInitScript(()=>{window.confirm=()=>true;});
+    await me.goto(url);
+    const click=id=>me.locator('#'+id).click();
+    const next=()=>click('wizardNext');
+    const portionsOfDay=()=>me.evaluate(()=>calcDay(state.activeDay).meals.map(m=>m.items.map(it=>[it.p.i,it.g])));
+    await click('forMe');
+    await next();await next();await next();
+    const original=await portionsOfDay();
+    await click('editProfile');
+    await me.locator('#fWeight').fill('85');
+    await click('wizardCancel');
+    assert.deepEqual(await portionsOfDay(),original);
+    await click('editProfile');await next();
+    await me.locator('.goal[data-v="gain"]').click();
+    await next();await next();
+    const plan=await portionsOfDay();
+    assert.notDeepEqual(plan.flat().map(x=>x[0]),original.flat().map(x=>x[0]));
+    await me.locator('.dish-toggle').first().click();
+    assert(await me.locator('#mealItems0').isHidden());
+    await me.locator('.dish-toggle').first().click();
+    const pick=me.locator('.product-select-btn').first();
+    await pick.click();
+    assert.equal(await me.locator('#swapScope').inputValue(),'item');
+    await me.locator('.product-option').first().click();
+    assert.deepEqual((await portionsOfDay()).flat().slice(1),plan.flat().slice(1));
+    await pick.click();
+    await me.selectOption('#swapScope','meal');
+    await me.locator('.product-option').first().click();
+    assert.deepEqual((await portionsOfDay()).slice(1),plan.slice(1));
+    await click('openPersonal');
+    const before=await portionsOfDay();
+    const first=me.locator('.portion-percent').first();
+    await first.fill('50');await first.blur();
+    assert.deepEqual(await portionsOfDay(),before);
+    assert(await me.evaluate(()=>Math.abs(actualDay(state.activeDay).k-calcDay(state.activeDay).meals[0].tot.k/2)<0.01));
+    await click('extraBox > summary');
+    await me.selectOption('#extraFood','r01');
+    await click('extraForm button');
+    assert(await me.evaluate(()=>Math.abs(actualDay(state.activeDay).k-calcDay(state.activeDay).meals[0].tot.k/2-prodById('r01').k)<0.01));
+    assert.deepEqual(await portionsOfDay(),before);
+    assert.equal(await me.locator('#intakeWeek tbody tr').count(),7);
+    assert.equal(await me.locator('.intake progress').count(),4);
+    await click('quickSave');
+    await me.reload();
+    await me.locator('body[data-mode="client"]').waitFor();
+    assert.deepEqual(await portionsOfDay(),before);
+    assert.equal(await first.inputValue(),'50');
+    await me.locator('[data-remove-extra]').click();
+    assert(await me.evaluate(()=>state.extras.length===0));
+    await me.locator('.ckEat').first().uncheck();
+    assert.equal(await me.evaluate(()=>actualDay(state.activeDay).k),0);
+    for(const width of [320,390,768,1440]){
+      await me.setViewportSize({width,height:800});
+      assert(await me.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'horizontal overflow at '+width);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Wizard, both replacement modes, diary, reload and responsive layouts passed');
+
   } finally {
     await browser.close();
   }

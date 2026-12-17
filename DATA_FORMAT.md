@@ -1,6 +1,6 @@
 # Portable data format
 
-JSON exports use schema version `2`. Shared URL payloads use compact schema version `5`. Version 4 links still open when their menu is compatible with the current catalog. Version 4 client menus have substitutions disabled because those links did not carry reliable exclusion data.
+JSON exports use schema version `2`. Shared URL payloads use compact schema version `5` for colleagues and `6` for clients. Version 4 links still open when their menu is compatible with the current catalog. Version 4 client menus have substitutions disabled because those links did not carry reliable exclusion data.
 
 ## JSON backup
 
@@ -23,3 +23,8 @@ Imports are allowlisted. Unknown object properties are ignored; strings and coll
 Compact keys are `p` (profile), `s` (settings), `d` (days), `n` (note), `m` (mode), and `c` (custom foods). The outer URL marker identifies raw or deflate-raw encoding. Encoding is compression, not encryption.
 
 The simplified-view variant deliberately omits identifying, medical, and progress-history fields. It carries the effective exclusions in `s.excluded` without preset names or reasons. See [PRIVACY.md](PRIVACY.md).
+
+
+## Current-week food diary
+
+Backups and opt-in local storage include a Monday day number in `week`, meal snapshots in `eaten`, percentages in `percent` keyed by day and meal, and up to 500 additional foods in `extras` as {di, id, g}. An older checked meal defaults to 100%. The app resets the diary on Monday. The copied report includes current-week totals by day when there are entries. Neither link variant includes diary records. Version 6 client links carry fixed portions and the issued calorie and macro targets.

@@ -1006,7 +1006,6 @@
   #weekReview .bad{color:var(--critical)}
   #dailyBrief b{display:block;color:var(--accent-dark);font-size:18px;margin-bottom:5px}
   body[data-mode="client"] :is(#step2,.step-tag,#appLead,.dev-badge,#step3>h2,.training-promo,.cta,.macro-scene){display:none!important}
-  body[data-mode="client"] .meal.consumed .comp,body[data-mode="client"] .meal.consumed .meal-tip,body[data-mode="client"] .meal.consumed .rcnote{display:none}
   body[data-mode="client"] .meal.upcoming{border:2px solid var(--accent)}
   body[data-mode="client"] .meal.upcoming .meal-head{background:var(--accent-soft)}
   body[data-mode="client"] .meal .eaten{min-height:38px;display:flex;align-items:center}
@@ -1032,5 +1031,120 @@
     .swap-option{flex-wrap:wrap;overflow-wrap:anywhere;gap:4px 8px}
     .swap-option span:last-child{white-space:normal}
     .comp .inpG{font-size:16px}
+  }
+}
+
+/* v63. The profile and the menu are separate views. */
+@media screen{
+  body[data-screen="welcome"] main>:not(#welcome,#storageStatus),
+  body[data-screen="profile"] main>:not(#step1,#storageStatus),
+  body:not([data-screen="welcome"]) #welcome,
+  body:not([data-screen="profile"]) #step1,
+  body:not([data-screen="menu"]) #btnMode,
+  #appLead, .step-tag .num,#step3 .step-tag,#step2 .tiles .tile:first-child{display:none!important}
+  body:not([data-screen="menu"]) :is(main,header.app){max-width:940px}
+  header.app h1{font-size:clamp(19px,2.3vw,26px);letter-spacing:-.025em}
+  header.app::after{height:3px}
+  #welcome{max-width:790px;margin:clamp(4px,5vh,66px) auto;background:var(--surface);border:1px solid var(--frame);
+    box-shadow:0 14px 50px var(--shadow);border-radius:24px;overflow:hidden;text-align:center}
+  #welcome img{display:block;width:100%;height:auto;object-fit:cover;min-height:120px}
+  .welcome-content{padding:clamp(20px,4vw,40px)}
+  #welcome h2{font-size:clamp(24px,3vw,34px);letter-spacing:-.035em;line-height:1.15;margin:0}
+  #welcome p{margin:10px 0 24px;color:var(--ink-2)}
+  .choices{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px}
+  .choices button{color:var(--ink);border-radius:18px;border:1px solid var(--frame);cursor:pointer;
+    background:var(--field);text-align:left;font:inherit;display:grid;gap:6px;padding:20px;position:relative}
+  .choices button::after{content:'→';font-size:25px;position:absolute;top:16px;right:21px}
+  .choices button:hover,.choices button:focus-visible{box-shadow:0 4px 18px var(--shadow);outline:2px solid var(--accent)}
+  .choices #forMe{background:var(--accent-dark);color:var(--surface);border-color:transparent}
+  .choices svg{display:block;width:30px;height:30px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;margin-bottom:12px}
+  .choices strong{font-size:21px}
+  .choices span{font-size:14px;opacity:.9}
+  #loadStart{background:transparent;border:none;box-shadow:none;color:var(--accent-dark)}
+  section#step1{border-radius:20px}
+  #wizardHeading{margin:20px 0;color:var(--accent-dark);outline:0}
+  #wizardProgress,.intake progress{display:block;width:100%;height:7px;appearance:none;border:0;border-radius:10px;
+    overflow:hidden;background:var(--track);margin-top:9px;accent-color:var(--nutrient,var(--accent))}
+  progress::-webkit-progress-bar{background:var(--track)}
+  progress::-webkit-progress-value{background:var(--nutrient,var(--accent));border-radius:10px}
+  progress::-moz-progress-bar{background:var(--nutrient,var(--accent))}
+  .wizard-actions{display:flex;align-items:center;gap:10px;padding-top:20px;margin-top:20px;border-top:1px solid var(--hairline)}
+  #wizardNext{margin-left:auto}
+  #formAlert:not(:empty){margin:14px 0;color:var(--critical);font-weight:600}
+  #step2 .tiles{grid-template-columns:repeat(4,1fr)}
+  .dish-toggle{width:100%;display:flex;align-items:center;gap:10px;padding:12px 16px;color:var(--ink);background:var(--surface);border:none;
+    border-bottom:1px solid var(--hairline);cursor:pointer;text-align:left;font:inherit;font-weight:650;overflow-wrap:anywhere}
+  .dish-toggle small{margin-left:auto;white-space:nowrap;color:var(--ink-2);font-size:12px;font-weight:500}
+  .dish-toggle::after{content:'';width:7px;height:7px;flex-shrink:0;border:solid var(--accent-dark);border-width:0 2px 2px 0;transform:rotate(45deg)}
+  .dish-toggle[aria-expanded="true"]::after{transform:rotate(225deg)}
+  #swapScope,#extraForm select,#extraForm input,.portion-percent{border:1px solid var(--frame);background:var(--field);
+    font:inherit;font-size:16px;border-radius:8px;color:var(--ink);padding:8px;min-width:0}
+  #swapScope{margin:8px 10px;flex-shrink:0}
+  .log-meal,.log-meal label{display:flex;align-items:center;gap:6px}
+  .portion-percent{width:72px;text-align:center}
+  .log-meal input[type="checkbox"]{width:19px;height:19px;accent-color:var(--accent)}
+  .intake{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:12px 0;font-variant-numeric:tabular-nums}
+  .intake span,.intake small{color:var(--ink-2);font-size:13px;font-weight:500}
+  .intake strong{display:block;font-size:19px}
+  #diary{margin-bottom:16px}
+  #diary summary{color:var(--accent-dark);font-weight:650;cursor:pointer;padding:10px 2px}
+  #diary details{border-bottom:1px solid var(--hairline)}
+  #extraForm{display:grid;grid-template-columns:minmax(0,1fr) 112px auto;align-items:end;gap:10px;padding:6px 0 14px}
+  #extraForm label{display:grid;min-width:0;gap:4px;font-size:14px}
+  #extraList>div{margin-top:8px;color:var(--ink-2)}
+  .week-scroll{overflow-x:auto}
+  #intakeWeek table{width:100%;border-collapse:collapse;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+  #intakeWeek :is(th,td){padding:9px 6px;border-top:1px solid var(--hairline);white-space:nowrap}
+  #intakeWeek b{color:var(--accent-dark)}
+  #intakeWeek tr>:first-child{text-align:left;position:sticky;left:0;background:var(--surface)}
+  body[data-mode="client"] #dailyBrief{background:none;margin:0;border:none;padding:0}
+  @media(max-width:760px){
+    header.app h1{padding-right:0}
+    header.app .hdr-tools{position:static;margin-bottom:10px;justify-content:flex-end}
+    header.app .dev-badge{margin-right:auto}
+    .intake,#step2 .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #extraForm{grid-template-columns:1fr 1fr}
+    #extraForm label:first-child{grid-column:1/-1}
+    body[data-screen="menu"] main{padding-bottom:calc(102px + env(safe-area-inset-bottom))}
+    body[data-screen="menu"] #clientNav{display:flex;position:fixed;top:auto;left:0;right:0;bottom:0;margin:0;
+      padding:8px 8px calc(8px + env(safe-area-inset-bottom));z-index:50;background:var(--surface);border-radius:17px 17px 0 0;
+      box-shadow:0 -4px 22px var(--shadow);border:1px solid var(--hairline)}
+    #step3,#step4,#step5{scroll-margin-top:6px}
+    html{scroll-padding-bottom:88px}
+    .dish-toggle{padding:12px;font-size:14px}
+    .log-meal{gap:15px}
+    .nv-bar{gap:6px}
+    .nv-bar .btn{font-size:13px}
+    .intake strong{font-size:17px}
+  }
+  @media(max-width:570px){
+    .choices{grid-template-columns:1fr;gap:12px;margin-bottom:12px}
+    .choices button{padding:15px;gap:4px}
+    .choices svg{margin-bottom:3px;width:25px;height:25px}
+    .choices strong{font-size:18px}
+    #welcome{border-radius:16px}
+    .wizard-actions .btn{padding:10px;font-size:14px}
+    .wizard-actions{gap:5px}
+    .dish-toggle small{white-space:normal;min-width:61px}
+  }
+}
+@media screen{
+  .day-details>summary{margin-top:12px;font-size:14px;font-weight:600;cursor:pointer;color:var(--accent-dark)}
+  .trace-note{color:var(--warn-text);font-size:12px}
+  @media(max-width:560px){
+    #daySummary .macros{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+    .macros .m-row{flex-direction:column;text-align:center;padding:8px 3px;gap:5px}
+    .macros .m-ring{height:58px;width:58px;flex-basis:58px}
+    .macros .m-ring::before{inset:5px}
+    .macros .m-center strong{font-size:16px}
+    .macros .m-name,.macros .m-val{font-size:12px;white-space:normal;justify-content:center}
+    .macros .m-name .dot{display:none}
+    .macros .m-val{margin-top:2px}
+    #basics.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    #basics.grid>:is(:first-child,:nth-child(2),:last-child){grid-column:1/-1!important}
+    #basics.grid>:is(:nth-child(3),:nth-child(4),:nth-child(5),:nth-child(6)){grid-column:auto!important}
+    #basics.grid>.f{justify-content:flex-end}
+    .hdr-tools .dev-badge{white-space:normal;font-size:11px}
+    .hdr-tools{flex-wrap:wrap}
   }
 }

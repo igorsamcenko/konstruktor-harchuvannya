@@ -86,3 +86,9 @@ Branded labels checked (UK retailer label PDFs or the manufacturer page):
 | Nutella | hazelnuts, milk, soya | | https://www.nutella.com/uk/en/products/nutella |
 
 Ukrainian packaging can differ from these UK labels; the tags follow the stricter reading. Sesame (f33, hummus vp11) has no preset yet.
+
+## v63 selection rules
+
+The catalog keeps the conservative union of tags in `excludes`. The `contains` list describes ingredients in the reference recipe or usual formulation. The `mayContain` list covers potential traces and variable formulations. Both apply to allergy presets. These are planning estimates. Check the exact packaging and recipe before relying on any selection. The three generic bakery products s20, s21 and s22 have no confirmed egg-free formulation, so vegan menus omit them.
+
+The `cuisine` profile groups foods by flavor, role and meal. Preparation times are rough estimates in minutes, using the longest component for a meal prepared in parallel. Local month ranges include both endpoints and can span New Year. The planner uses the device month. It prefers in-season ingredients when available and keeps manual selection available throughout the year.

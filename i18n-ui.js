@@ -62,3 +62,16 @@ Object.assign(window.NUTRI_EN,{
   "Ваші дані": "Your details",
   "Ваше ім'я": "Your name"
 });
+Object.assign(window.NUTRI_EN,{
+  "Для кого складаємо меню?":"Who is the menu for?",
+  "Три короткі кроки до меню на тиждень":"Build a weekly menu in three short steps",
+  "Для себе":"For myself","Для клієнта":"For a client",
+  "Мій раціон, щоденник і покупки":"My meals, diary and shopping",
+  "Редактор плану та передача клієнту":"Edit a plan and share it with a client",
+  "Відкрити програму з файлу":"Open a plan from a file",
+  "Норми й налаштування":"Targets and settings","Прогрес анкети":"Profile progress",
+  "Назад":"Back","Далі":"Next","Скасувати":"Cancel","Застосувати":"Apply",
+  "Додати поза планом":"Log an extra food","Тиждень · план / факт":"Week · planned / eaten",
+  "Спосіб заміни":"Replacement mode","Замінити лише продукт":"Replace this food only",
+  "Збалансувати весь прийом їжі":"Rebalance the whole meal","Скласти меню":"Create menu"
+});
