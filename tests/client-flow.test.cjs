@@ -623,6 +623,45 @@ async function main(){
     assert.deepEqual(errors,[]);
     console.log('v73: target change recalculation offer, kept diary, undo, menu status, client-link block and treat reserve passed');
 
+    const v75=await browser.newPage({viewport:{width:320,height:820}});
+    v75.on('pageerror',e=>errors.push(e));
+    await v75.goto(url);await v75.locator('#forMe').click();
+    for(let i=0;i<3;i++)await v75.locator('#wizardNext').click();
+    const readDish75=()=>v75.evaluate(()=>JSON.stringify(state.dishDraft.days));
+    const original75=await readDish75();
+    const lunch75=v75.locator('[data-dp-card=l]');
+    const dinner75=v75.locator('[data-dp-card=d]');
+    await v75.locator('.dp-home summary').click();
+    await v75.locator('[data-dp=home-stock][data-food=p01]').click();
+    assert.equal(await v75.locator('[data-dp=home-stock][data-food=p01]').getAttribute('aria-pressed'),'true');
+    assert.equal(await readDish75(),original75,'pantry toggles must not change existing meals');
+    await dinner75.locator('[data-dp=swap]').click();
+    assert.equal(await dinner75.locator('[data-dp=swap-apply]').count(),0);
+    await dinner75.locator('[data-dp=swap-home]').check();
+    assert.match(await dinner75.locator('[data-swap-panel]').innerText(),/немає збалансованої заміни/);
+    await dinner75.locator('[data-dp=swap-home]').uncheck();
+    assert(await dinner75.locator('[data-dp=swap-preview]').count()>0,'default dinner has a compatible swap');
+    await dinner75.locator('[data-dp=swap-preview]').first().click();
+    assert.match(await dinner75.locator('.dp-swap-preview').innerText(),/За день після заміни:/);
+    assert.equal(await readDish75(),original75,'preview never changes the draft');
+    const currentDay75=await v75.evaluate(()=>state.activeDay);
+    await dinner75.locator('[data-dp=swap-apply]').click();
+    const updated75=JSON.parse(await readDish75()), previous75=JSON.parse(original75);
+    assert.notDeepEqual(updated75[currentDay75].d,previous75[currentDay75].d);
+    assert.deepEqual(updated75.map((d,i)=>i===currentDay75?{...d,d:previous75[i].d}:d),previous75,'only the chosen dinner changes');
+    await v75.locator('[data-dp=undo]').click();
+    assert.equal(await readDish75(),original75);
+    await lunch75.locator('[data-dp=done]').click();
+    assert.equal(await lunch75.locator('[data-dp=swap]').count(),0);
+    await v75.evaluate(()=>{
+      const d=state.dishDraft.days[state.activeDay];d.d=d.d.map(r=>({...r,lock:true}));dishPlanner.render();
+    });
+    assert.equal(await dinner75.locator('[data-dp=swap]').count(),0);
+    assert(await v75.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(errors,[]);
+    console.log('v75: mobile pantry, strict empty state, preview, scoped swap, undo, eaten and locked meals passed');
+
+
 
 
   } finally {
