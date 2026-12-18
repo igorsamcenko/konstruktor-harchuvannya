@@ -671,6 +671,8 @@ async function main(){
       return Object.fromEntries([['main',kids.join(' ')],...['header.app','#appLead','#clientNav','#step3','#step3 .step-tag','#step3 h2','#dailyBrief','#step3 .nv-tools','#dayTabs','#daySummary','#dishPlanner','.dp-day-intro','.dp-day-intro h3','.dp-energy','.dp-day-intro .dp-status','.dp-head-macros','.dp-full-totals','[data-dp-card=b]','[data-dp-card=b] .dp-meal-items','#dishPlanner [data-dp=done]'].map(k=>[k,y(k)])]);
     });
     console.log('v76 layout 390x844',JSON.stringify(layout76));
+    const doneBox=await v76.locator('#dishPlanner [data-dp=done]').first().boundingBox();
+    assert(doneBox&&doneBox.y+doneBox.height<=844,'the first “Eaten” button is on the first phone screen: '+JSON.stringify(doneBox));
     const full76=await v76.evaluate(()=>Math.round(calcTargets().kcal).toLocaleString('uk'));
     assert.match(await v76.locator('.dp-energy strong').innerText(),new RegExp('/ '+full76.replace(/\s/g,'\\s')+' ккал'),'the headline compares with the full daily target');
     assert.match(await v76.locator('.dp-energy').innerText(),/залишено на смаколик/);
