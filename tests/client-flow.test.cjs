@@ -665,8 +665,10 @@ async function main(){
     v76.on('pageerror',e=>errors.push(e));
     await v76.goto(url);await v76.locator('#forMe').click();
     for(let i=0;i<3;i++)await v76.locator('#wizardNext').click();
-    const layout76=await v76.evaluate(()=>({height:document.documentElement.scrollHeight,done:Math.round(document.querySelector('#dishPlanner [data-dp=done]').getBoundingClientRect().top+scrollY),
-      planner:Math.round(document.querySelector('#dishPlanner').getBoundingClientRect().top+scrollY)}));
+    const layout76=await v76.evaluate(()=>{
+      const y=sel=>{const e=document.querySelector(sel);if(!e)return null;const r=e.getBoundingClientRect();return e.offsetParent===null&&getComputedStyle(e).position!=='fixed'?'hidden':[Math.round(r.top+scrollY),Math.round(r.height)];};
+      return Object.fromEntries(['header.app','#appLead','#clientNav','#step3','#step3 .step-tag','#step3 h2','#dailyBrief','#step3 .nv-tools','#dayTabs','#daySummary','#dishPlanner','.dp-day-intro','.dp-day-intro h3','.dp-energy','.dp-day-intro .dp-status','.dp-head-macros','.dp-full-totals','[data-dp-card=b]','[data-dp-card=b] .dp-meal-items','#dishPlanner [data-dp=done]'].map(k=>[k,y(k)]));
+    });
     console.log('v76 layout 390x844',JSON.stringify(layout76));
     const full76=await v76.evaluate(()=>Math.round(calcTargets().kcal).toLocaleString('uk'));
     assert.match(await v76.locator('.dp-energy strong').innerText(),new RegExp('/ '+full76.replace(/\s/g,'\\s')+' ккал'),'the headline compares with the full daily target');
