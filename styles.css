@@ -1,11 +1,11 @@
 :root{
     color-scheme: light;
     --page:#f5f7f4; --surface:#ffffff; --field:#fbfdfc; --track:#edf2ef;
-    --ink:#13201c; --ink-2:#53615b; --muted:#7b8781;
+    --ink:#13201c; --ink-2:#53615b; --muted:#66726c;
     --hairline:#dde6e1; --border:rgba(19,32,28,0.10);
     --accent:#237a69; --accent-dark:#155f51; --accent-soft:#e9f6f2;
     --clinic:#2f6fdd; --clinic-dark:#214f9f; --clinic-soft:#eaf1ff;
-    --kitchen:#d88a1d; --kitchen-dark:#8a5209; --kitchen-soft:#fff3dc;
+    --kitchen:#a8650c; --kitchen-dark:#8a5209; --kitchen-soft:#fff3dc;
     --produce:#23945d; --produce-dark:#126a41; --produce-soft:#eaf7ed;
     --berry:#7b65d8; --berry-dark:#5843b2; --berry-soft:#f0edff;
     --paper:#fffdf8; --warm:#fff8eb; --card-accent:var(--accent);
@@ -1344,3 +1344,15 @@ body[data-personal="true"]:not([data-meal-planner="pro"]) #dpSettingsLink { disp
 @media(max-width:390px){.dp-swap-preview{grid-template-columns:minmax(0,1fr)}.dp-mini-plate{width:44px;height:44px}.dp-swap-option{flex-basis:100%}}
 .dp-energy-bar { display:block; height:.5rem; border-radius:999px; background:var(--hairline); overflow:hidden; }
 .dp-energy-bar i { display:block; height:100%; border-radius:inherit; background:var(--good, #2f8f5b); }
+/* v76: компактний екран дня */
+.dp-day-intro .dp-energy { padding:.7rem .85rem; }
+.dp-day-intro .dp-full-totals { margin:.35rem 0; }
+.dp-day-intro [role=status]:empty { display:none; }
+.dp-tools { display:grid; gap:.5rem; margin:.9rem 0; padding-top:.75rem; border-top:1px solid var(--hairline); }
+.dp-tools .dp-actions { margin:0; }
+.dp-card-note { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; margin:.1rem 0 .45rem; padding:.45rem .65rem; border-radius:10px; background:var(--accent-soft); font-size:.9rem; }
+.dp-link { font:inherit; font-weight:700; color:var(--accent-dark); background:none; border:0; padding:.35rem .2rem; min-height:44px; text-decoration:underline; cursor:pointer; }
+.dp-swap-tag { display:block; font-style:normal; font-size:.75rem; font-weight:750; letter-spacing:.02em; text-transform:uppercase; color:var(--good-text, #08703a); margin-bottom:.15rem; }
+.dp-swap-option[data-level=yellow], .dp-swap-option[data-level=red] { border-style:dashed; opacity:.92; }
+.dp-swap-warn { color:var(--kitchen-dark); }
+.dp-swap-warn-head { flex-basis:100%; margin:.25rem 0 0; }

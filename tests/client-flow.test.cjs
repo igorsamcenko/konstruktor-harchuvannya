@@ -665,6 +665,9 @@ async function main(){
     v76.on('pageerror',e=>errors.push(e));
     await v76.goto(url);await v76.locator('#forMe').click();
     for(let i=0;i<3;i++)await v76.locator('#wizardNext').click();
+    const layout76=await v76.evaluate(()=>({height:document.documentElement.scrollHeight,done:Math.round(document.querySelector('#dishPlanner [data-dp=done]').getBoundingClientRect().top+scrollY),
+      planner:Math.round(document.querySelector('#dishPlanner').getBoundingClientRect().top+scrollY)}));
+    console.log('v76 layout 390x844',JSON.stringify(layout76));
     const full76=await v76.evaluate(()=>Math.round(calcTargets().kcal).toLocaleString('uk'));
     assert.match(await v76.locator('.dp-energy strong').innerText(),new RegExp('/ '+full76.replace(/\s/g,'\\s')+' ккал'),'the headline compares with the full daily target');
     assert.match(await v76.locator('.dp-energy').innerText(),/залишено на смаколик/);

@@ -931,10 +931,11 @@ const dishPlanner = (() => {
         }).join('')+'</div>':'')+'</div></div>';
   }
   function rerender(){render();saveLocal();}
-  function editDay(day,msg=''){
-    undo={draft:draft(),di:state.activeDay,day:copy(draft().days[state.activeDay])};
-    draft().days[state.activeDay]=day;notice=msg;muted='';rerender();
+  function editDay(day,msg='',mid=null){
+    undo={draft:draft(),di:state.activeDay,day:copy(draft().days[state.activeDay]),mid};
+    draft().days[state.activeDay]=day;notice=mid?'':msg;cardNote=mid?msg:'';muted='';rerender();
   }
+  let cardNote='';
   let bound=false, renderedDay=null, completion=null, swap=null, stockOpen=false;
   const homeShort=['p01','p18','c01','c11','c04','c02','c13','v01','v02','v08','r01','f02','p09','vp07','d05'];
   const swapKey=(di,day,t,mid)=>JSON.stringify([modalKey(di,day,t,mid),draft().pantry,
@@ -1112,15 +1113,9 @@ const dishPlanner = (() => {
       (today?statusHtml(today.level,today.issues.join('; ')):'')+
       '<div class="dp-head-macros">'+tr('Білки ','Protein ')+Math.round(tot.p)+tr(' г · Жири ',' g · Fat ')+Math.round(tot.f)+tr(' г · Вуглеводи ',' g · Carbs ')+Math.round(tot.cb)+tr(' г',' g')+'</div>'+
       '<details class="dp-more dp-full-totals"><summary>'+tr('Деталі БЖВ і клітковини','Macro and fiber details')+'</summary>'+nutrientHtml(tot,t)+'</details>'+
-      '<p class="hint" data-dp-actual>'+tr('З’їдено: ','Eaten: ')+(actualNow.count?Math.round(actualNow.k)+tr(' ккал · Б ',' kcal · P ')+Math.round(actualNow.p)+tr(' · Ж ',' · F ')+Math.round(actualNow.f)+tr(' · В ',' · C ')+Math.round(actualNow.cb):'—')+'</p>'+
-      '<div class="dp-actions">'+(can?(incomplete?'<button type="button" class="btn primary" data-dp="fill">'+tr('Заповнити й доповнити прийоми','Fill and complete meals')+'</button>':'')+
-       (weekEmpty||draft().mode==='auto'?'<button type="button" class="btn" data-dp="week">'+tr('Скласти меню на весь тиждень','Plan the whole week')+'</button>':''):'')+
-       '<button type="button" class="btn" data-dp="extra">'+tr('+ Поза планом','+ Off-plan food')+'</button>'+
-       (availableUndo&&can?'<button type="button" class="btn" data-dp="undo">'+tr('Скасувати зміну','Undo change')+'</button>':'')+'</div>'+
-       (can?stockHtml():'')+(can?'<details class="dp-more dp-menu-options" '+(menuOptionsOpen?'open':'')+'><summary>'+tr('Налаштування меню','Menu options')+'</summary><label class="f">'+tr('Як вам зручніше харчуватися?','How would you like to plan your meals?')+
-       '<select data-dp="week-mode">'+Object.entries(weekModes).filter(([k])=>k!=='batch'||weekMode()==='batch').map(([k,l])=>'<option value="'+k+'"'+(k===weekMode()?' selected':'')+'>'+tr(l[0],l[1])+'</option>').join('')+
-       '</select><span class="hint">'+tr(...weekModes[weekMode()].slice(2))+'</span></label><label class="dp-simple"><input type="checkbox" data-dp="simple" '+(draft().simpleShopping?'checked':'')+'> '+tr('Прості покупки','Simple shopping')+'</label></details>':'')+'</section>'+
-       '<p class="hint" role="status">'+escape(notice)+'</p>'+
+      '<p class="hint" role="status">'+escape(notice)+'</p>'+
+      (can&&incomplete||availableUndo&&can&&!undo.mid?'<div class="dp-actions">'+(can&&incomplete?'<button type="button" class="btn primary" data-dp="fill">'+tr('Заповнити й доповнити прийоми','Fill and complete meals')+'</button>':'')+
+       (availableUndo&&can&&!undo.mid?'<button type="button" class="btn" data-dp="undo">'+tr('Скасувати зміну','Undo change')+'</button>':'')+'</div>':'')+'</section>'+
       (rejected?'<p class="notice">'+tr('Деякі позиції більше не відповідають обмеженням. Вони не враховані в підсумку та покупках.','Some items no longer match your restrictions. They are excluded from totals and shopping.')+'</p>':'')+
       (isIssued()&&!picked.length?'<div class="dp-card dp-empty-day">'+tr('На цей день меню ще не складено.','There is no plan for this day yet.')+'</div>':
       '<div class="dp-meals">'+getPlan().filter(m=>m.id!=='sw'||rows(day,m.id).length||can).map(m=>{
@@ -1130,7 +1125,7 @@ const dishPlanner = (() => {
           (rs.length?'<span class="dp-meal-kcal">'+Math.round(mealEnergy(day,m.id).k)+tr(' ккал',' kcal')+'</span>':'')+'</header>';
         const actions='<div class="dp-actions dp-meal-actions">'+
           (rs.some(r=>item(r))?'<button class="btn" type="button" data-dp="done" data-mid="'+m.id+'" aria-pressed="'+isDone(di,m.id)+'">'+(isDone(di,m.id)?tr('✓ З’їдено','✓ Eaten'):tr('З’їдено','Mark eaten'))+'</button>':'')+
-          (maySwap(di,day,m.id)?'<button class="btn dp-swap-trigger" type="button" data-dp="swap" data-mid="'+m.id+'" aria-expanded="'+(swap?.mid===m.id&&swap.store===draft()&&swap.key===swapKey(di,day,t,m.id))+'">'+tr('Замінити прийом','Swap meal')+'</button>':'')+
+          (maySwap(di,day,m.id)?'<button class="btn dp-swap-trigger" type="button" data-dp="swap" data-mid="'+m.id+'" aria-expanded="'+(swap?.mid===m.id&&swap.store===draft()&&swap.key===swapKey(di,day,t,m.id))+'">'+tr('⇄ Замінити','⇄ Swap')+'</button>':'')+
            (editable?'<button class="btn" type="button" data-dp="pick" data-mid="'+m.id+'">'+tr('+ Додати','+ Add')+'</button>':'')+
           (editable&&rs.length?'<button class="btn dp-ellipsis" type="button" data-dp="actions" data-mid="'+m.id+'" aria-label="'+tr('Керування порціями: ','Manage servings: ')+title+'" aria-expanded="'+openMeals.has(m.id)+'" aria-controls="dp-controls-'+m.id+'">⋯</button>':'')+'</div>';
         const menu=rs.map((r,n)=>{
@@ -1149,11 +1144,18 @@ const dishPlanner = (() => {
               '<button class="btn" type="button" data-dp="pick"'+attr+(r.lock?'disabled':'')+'>'+tr('Замінити','Replace')+'</button>'+
               '<button class="btn" type="button" data-dp="remove"'+attr+(r.lock?'disabled':'')+'>'+tr('Видалити','Remove')+'</button></div></div>';
           }).join('')+'</div>':'';
-        return '<section class="dp-card" data-dp-card="'+m.id+'">'+heading+'<div class="dp-meal-items">'+(menu||'<p class="hint">'+
+        const note=availableUndo&&can&&undo.mid===m.id&&undo.di===di?'<p class="dp-card-note" aria-live="polite">'+escape(cardNote)+' · <button type="button" class="dp-link" data-dp="undo">'+tr('Скасувати','Undo')+'</button></p>':'';
+        return '<section class="dp-card" data-dp-card="'+m.id+'">'+heading+note+'<div class="dp-meal-items">'+(menu||'<p class="hint">'+
           (m.id==='sw'?tr('Необов’язково','Optional')+(t.reserve?tr(' · до ',' · up to ')+t.reserve+tr(' ккал',' kcal'):''):tr('Нічого не додано','Nothing added'))+'</p>')+'</div>'+
           (editable||rs.some(r=>item(r))?actions:'')+swapHtml(day,m,di,t)+controls+
           (editable?completionHtml(day,m,di,t):'')+'</section>';
       }).join('')+'</div>')+
+       '<section class="dp-tools">'+'<p class="hint" data-dp-actual>'+tr('З’їдено: ','Eaten: ')+(actualNow.count?Math.round(actualNow.k)+tr(' ккал · Б ',' kcal · P ')+Math.round(actualNow.p)+tr(' · Ж ',' · F ')+Math.round(actualNow.f)+tr(' · В ',' · C ')+Math.round(actualNow.cb):'—')+'</p>'+
+       '<div class="dp-actions">'+(can&&(weekEmpty||draft().mode==='auto')?'<button type="button" class="btn" data-dp="week">'+tr('Скласти меню на весь тиждень','Plan the whole week')+'</button>':'')+
+       '<button type="button" class="btn" data-dp="extra">'+tr('+ Поза планом','+ Off-plan food')+'</button></div>'+
+       (can?stockHtml():'')+(can?'<details class="dp-more dp-menu-options" '+(menuOptionsOpen?'open':'')+'><summary>'+tr('Налаштування меню','Menu options')+'</summary><label class="f">'+tr('Як вам зручніше харчуватися?','How would you like to plan your meals?')+
+       '<select data-dp="week-mode">'+Object.entries(weekModes).filter(([k])=>k!=='batch'||weekMode()==='batch').map(([k,l])=>'<option value="'+k+'"'+(k===weekMode()?' selected':'')+'>'+tr(l[0],l[1])+'</option>').join('')+
+       '</select><span class="hint">'+tr(...weekModes[weekMode()].slice(2))+'</span></label><label class="dp-simple"><input type="checkbox" data-dp="simple" '+(draft().simpleShopping?'checked':'')+'> '+tr('Прості покупки','Simple shopping')+'</label></details>':'')+'</section>'+
        (log().extras.some(x=>x.di===di)?'<section class="dp-card"><h4>'+tr('Поза планом','Off-plan food')+'</h4><ul>'+
          log().extras.map((r,i)=>r.di!==di?'':'<li>'+escape(get(r.id)?name(get(r.id)):r.id)+' · '+r.g+' '+unit(get(r.id))+' <button type="button" class="btn" data-dp="extra-remove" data-index="'+i+'">'+tr('Видалити','Remove')+'</button></li>').join('')+'</ul></section>':'')+
        (can?'<section class="dp-card dp-balance"><h4>'+tr('Баланс дня','Daily balance')+'</h4>'+
@@ -1262,7 +1264,7 @@ const dishPlanner = (() => {
           const opt=valid&&swap.options[swap.selected];if(!opt)return;
           const fixed=rows(day,mid).filter(r=>r.lock);
           if(!opt.entries.every(r=>item(r)&&limitAllows(get(r.id),di,{...day,[mid]:fixed})))return;
-          swap=null;editDay({...day,[mid]:[...fixed,...opt.entries]},tr('Прийом замінено. Інші прийоми не змінено.','Meal swapped. Other meals are unchanged.'));
+          swap=null;editDay({...day,[mid]:[...fixed,...opt.entries]},mealLabel(getPlan().find(x=>x.id===mid))+tr(' замінено',' swapped'),mid);
           box.querySelector('[data-dp=swap][data-mid="'+mid+'"]')?.focus();return;
         }
         if(dp==='swap-close'||(dp==='swap'&&valid))swap=null;
