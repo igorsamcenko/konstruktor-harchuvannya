@@ -170,7 +170,7 @@ const dishPlanner = (() => {
     }).concat(mid==='sw'?PRODUCTS.filter(p=>p.c==='sweet'&&!p.manualOnly&&p.core&&available(p)):[]);
   }
   const typical={'dp-eggs-whole':110,f13:30,c13:70,c25:70,c26:70,f03:10,f27:10,f01:10,f02:10,p18:55,r02:120,d01:250,dpcoffee:200,dptea:200,'dp-coffee-milk':220,'dp-cappuccino':180,'dp-latte':250,'dp-tea-sugar':205,dpgouda:30,dpedam:30,dpcheddar:30,dpparm:20,dpcream:25,dpsausage:50,dpsalami:35,dpham:50,dpbacon:30,dpketchup:15,dpmustard:10,dpsoysauce:10,dpwhitebread:35,dpbaguette:35,dpfries:100,rice:150,buck:150,dppasta:150,d02:170,d03:170,p20:150,p21:150};
-  const autoCaps={'dp-eggs-whole':165,f13:40,c13:105,c25:105,c26:105,f03:15,f27:15,f01:15,f02:15,p18:165,r02:150,d01:300,d02:250,d03:250,p20:200,p21:200,vp07:200,vp09:200};
+  const autoCaps={d08:60,d09:50,'dp-eggs-whole':165,f13:40,c13:105,c25:105,c26:105,f03:15,f27:15,f01:15,f02:15,p18:165,r02:150,d01:300,d02:250,d03:250,p20:200,p21:200,vp07:200,vp09:200};
   const quickFood=p=>!!p&&(p.i.startsWith('dp-')||['m19','m20','m30','m31'].includes(p.i));
   const MAIN_MASS=650;
   /* Кулінарна сумісність: страва з тістом, картоплею, крупою чи локшиною вже є гарніром,
@@ -511,10 +511,11 @@ const dishPlanner = (() => {
         if(['l','d'].includes(m.id)&&sweetMain(p))return [];
         const complements=m.id.startsWith('s')?['r01','r02','d02','p21']:
           m.id==='b'?['r02','d02','p21','c13']:m.id==='l'&&state.settings.cold?['c13','d02','r02']:
-          ['c11','c13','v01','v02','v08'];
+          starchyDish(p)?['d08','v18','v01','v02','v08']:['c11','c13','v01','v02','v08'];
         return complements.map(get).filter(q=>q&&q.i!==p.i&&available(q))
           .flatMap(q=>{
-            const g=recommendedGrams(p,budget*0.66), h=recommendedGrams(q,budget*0.34);
+            const topping=['d08','d09'].includes(q.i), h=recommendedGrams(q,topping?budget*0.12:budget*0.34);
+            const g=recommendedGrams(p,topping&&h?budget-q.k*h/100:budget*0.66);
             const list=g&&h?[{id:p.i,g,lock:false},{id:q.i,g:h,lock:false}]:null;
             return list&&!mealClash(list)&&(m.id.startsWith('s')||countMass(list)<=MAIN_MASS)?[list]:[];
           });
@@ -1340,7 +1341,13 @@ const dishPlanner = (() => {
         let incomplete=0;
         for(const [idx,planned] of draft().days.entries()){
           if(idsOf(planned).some(r=>!item(r))){incomplete++;continue;}
-          const result=fillWeekDay(planned,idx,planTargets(planned,idx,t),mode,anchors,seen);
+          const goal=planTargets(planned,idx,t), result=fillWeekDay(planned,idx,goal,mode,anchors,seen);
+          /* Якщо реальні порції не дотягують до норми (наприклад, сніданок уже позначено з'їденим без страв),
+             день доповнюємо невеликою добавкою так само, як «Баланс дня». */
+          if(!result.stopped&&mandatory().every(m=>rows(result.day,m.id).length||isDone(idx,m.id))&&total(result.day).k<0.92*goal.kcal){
+            const [own,fresh]=topUpOptions(result.day,idx,goal), x=own||fresh;
+            if(x){result.day={...result.day};for(const e of x.entries)result.day[e.mid]=[...rows(result.day,e.mid),e.row];}
+          }
           draft().days[idx]=result.day;
           if(!result.stopped&&mandatory().every(m=>rows(result.day,m.id).length)){
             seen.add(dayKey(result.day));anchors[idx]=result.day;
