@@ -1356,3 +1356,16 @@ body[data-personal="true"]:not([data-meal-planner="pro"]) #dpSettingsLink { disp
 .dp-swap-option[data-level=yellow], .dp-swap-option[data-level=red] { border-style:dashed; opacity:.92; }
 .dp-swap-warn { color:var(--kitchen-dark); }
 .dp-swap-warn-head { flex-basis:100%; margin:.25rem 0 0; }
+/* v77: перший прийом і «З’їдено» на першому екрані телефона */
+@media (max-width:600px){
+  .dp-day-intro>h3 { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .dp-day-intro { margin-top:0; }
+  .dp-day-intro .dp-energy { gap:.15rem; padding:.55rem .75rem; grid-template-columns:1fr auto; align-items:baseline; }
+  .dp-day-intro .dp-energy>span:first-child { grid-column:1; }
+  .dp-day-intro .dp-energy strong { font-size:1.35rem; grid-column:1 / -1; }
+  .dp-day-intro .dp-energy .dp-energy-bar, .dp-day-intro .dp-energy>span:last-child { grid-column:1 / -1; }
+  .dp-day-intro .dp-status { margin:.35rem 0 .15rem; }
+  .dp-day-intro .dp-full-totals { margin:.15rem 0 .35rem; }
+  .dp-meals [data-dp-card] { padding:.6rem .65rem; }
+  .dp-meals { gap:.75rem; }
+}

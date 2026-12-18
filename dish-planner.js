@@ -1112,8 +1112,7 @@ const dishPlanner = (() => {
         '<div class="dp-actions"><button type="button" class="btn primary" data-dp="retarget">'+tr('Перерахувати порції','Recalculate servings')+'</button><button type="button" class="btn" data-dp="retarget-keep">'+tr('Залишити як є','Keep as is')+'</button></div></div>':'')+
       energyHtml(tot,full,t,day,di)+
       (today?statusHtml(today.level,today.issues.join('; ')):'')+
-      '<div class="dp-head-macros">'+tr('Білки ','Protein ')+Math.round(tot.p)+tr(' г · Жири ',' g · Fat ')+Math.round(tot.f)+tr(' г · Вуглеводи ',' g · Carbs ')+Math.round(tot.cb)+tr(' г',' g')+'</div>'+
-      '<details class="dp-more dp-full-totals"><summary>'+tr('Деталі БЖВ і клітковини','Macro and fiber details')+'</summary>'+nutrientHtml(tot,t)+'</details>'+
+      '<details class="dp-more dp-full-totals"><summary><span class="dp-head-macros">'+tr('Білки ','Protein ')+Math.round(tot.p)+tr(' г · Жири ',' g · Fat ')+Math.round(tot.f)+tr(' г · Вуглеводи ',' g · Carbs ')+Math.round(tot.cb)+tr(' г',' g')+'</span></summary>'+nutrientHtml(tot,t)+'</details>'+
       '<p class="hint" role="status">'+escape(notice)+'</p>'+
       (can&&incomplete||availableUndo&&can&&!undo.mid?'<div class="dp-actions">'+(can&&incomplete?'<button type="button" class="btn primary" data-dp="fill">'+tr('Заповнити й доповнити прийоми','Fill and complete meals')+'</button>':'')+
        (availableUndo&&can&&!undo.mid?'<button type="button" class="btn" data-dp="undo">'+tr('Скасувати зміну','Undo change')+'</button>':'')+'</div>':'')+'</section>'+
