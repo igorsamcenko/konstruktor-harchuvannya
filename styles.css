@@ -1369,3 +1369,14 @@ body[data-personal="true"]:not([data-meal-planner="pro"]) #dpSettingsLink { disp
   .dp-meals [data-dp-card] { padding:.6rem .65rem; }
   .dp-meals { gap:.75rem; }
 }
+@media (max-width:600px){
+  #planBar { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; padding-bottom:4px; margin:8px 0; }
+  #planBar>* { flex:0 0 auto; }
+  #planBar #saveStatus:empty { display:none; }
+  .dp-day-intro .dp-energy { padding:.45rem .65rem; }
+  .dp-day-intro .dp-energy strong { font-size:1.2rem; line-height:1.2; }
+  .dp-day-intro .dp-energy span { font-size:.82rem; }
+  .dp-day-intro .dp-energy-bar { height:.4rem; }
+  .dp-day-intro .dp-head-macros { font-size:.85rem; }
+  #step3>h2 { margin-bottom:8px; }
+}
