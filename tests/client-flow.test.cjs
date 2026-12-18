@@ -369,6 +369,13 @@ async function main(){
     assert(await src.evaluate(()=>window.printRequested));
     assert.match(await src.locator('#printView').textContent(),/Сир твердий/);
     await src.locator('.dp-export summary').click();
+    assert.equal(await src.locator('.dp-export .dp-status').getAttribute('data-level'),'red');
+    assert(await src.locator('[data-dp-share]').isDisabled(),'an incomplete menu cannot be sent to a client');
+    await src.locator('[data-dp=week]').click();
+    assert.equal(await src.evaluate(()=>dishPlanner.diary()[state.activeDay].actual.k),sourceBefore.actual.k,'filling the week keeps the diary');
+    assert.notEqual(await src.locator('.dp-export .dp-status').getAttribute('data-level'),'red');
+    const sharedSum=await src.locator('.dp-macros b').first().textContent();
+    await src.locator('.dp-export').evaluate(e=>e.open=true);
     await src.locator('[data-dp-share]').click();
     await src.waitForFunction(()=>window.clip);
     const issued=await src.evaluate(()=>window.clip);
@@ -379,11 +386,12 @@ async function main(){
     assert(await recipient.locator('#dishPlanner').isVisible());
     assert(await recipient.locator('#mealsWrap').isHidden());
     assert.match(await recipient.locator('.dp-row').first().innerText(),/Сир твердий/);
-    assert.equal(await recipient.locator('.dp-macros b').first().textContent(),sumBefore);
+    assert.equal(await recipient.locator('.dp-macros b').first().textContent(),sharedSum);
     assert.equal(await recipient.locator('[data-dp=pick]').count(),0,'issued portions must not be edited');
     assert.equal(await recipient.evaluate(()=>dishPlanner.diary()[state.activeDay].actual.k),0,'private diary is not shared');
     await recipient.locator('[data-dp=done][data-mid=b]').click();
     assert.equal(await recipient.evaluate(()=>dishPlanner.diary()[state.activeDay].actual.k),sourceBefore.actual.k);
+    for(const mid of ['l','d'])await recipient.locator('[data-dp=done][data-mid='+mid+']').click();
     await recipient.locator('[data-dp=extra]').click();
     await recipient.locator('#dpChoose [name=query]').fill('банан');
     await recipient.locator('[data-dp-match=r02]').click();
@@ -530,7 +538,7 @@ async function main(){
         const days=state.dishDraft.days;
         const key=(d,m)=>d[m]?.map(r=>r.id).sort().join('+');
         return {menus:days.map(d=>[key(d,'b'),key(d,'s1'),key(d,'s2'),...[key(d,'l'),key(d,'d')].sort()].join('|')),
-          breakfast:days.map(d=>key(d,'b')), days, targets:calcTargets().kcal, totals:dishPlanner.diary().map(d=>d.plan.k)};
+          breakfast:days.map(d=>key(d,'b')), days, targets:calcTargets().kcal*(1-(state.settings.sweetPct||0)/100), totals:dishPlanner.diary().map(d=>d.plan.k)};
       });
       const w=weeks[mode], unique=new Set(w.menus).size;
       console.log('v69',mode,unique,w.totals.map(Math.round));
@@ -583,7 +591,7 @@ async function main(){
     assert(await v73.locator('.dp-retarget').isVisible(),'goal change offers to recalculate the menu');
     assert.deepEqual(await v73.evaluate(()=>state.dishDraft.days),loss73.days,'nothing changes before the choice');
     await v73.locator('[data-dp=retarget]').click();
-    const gain73=await v73.evaluate(()=>({t:calcTargets().kcal,plan:dishPlanner.diary().map(d=>d.plan.k),days:state.dishDraft.days,eaten:state.dishDraft.eaten}));
+    const gain73=await v73.evaluate(()=>({t:calcTargets().kcal*(1-(state.settings.sweetPct||0)/100),plan:dishPlanner.diary().map(d=>d.plan.k),days:state.dishDraft.days,eaten:state.dishDraft.eaten}));
     assert(gain73.t>loss73.t*1.2);
     assert(gain73.plan.every(k=>k>=0.88*gain73.t&&k<=1.06*gain73.t),'recalculated days follow the new target: '+gain73.plan.map(Math.round));
     assert.deepEqual(gain73.days[loss73.di].b,loss73.days[loss73.di].b,'an eaten meal keeps its servings');
@@ -598,9 +606,22 @@ async function main(){
     await v73.evaluate(()=>{state.dishDraft.days[(state.activeDay+1)%7].b=[];dishPlanner.render();});
     await v73.locator('.dp-export summary').click();
     assert.equal(await v73.locator('.dp-export .dp-status').getAttribute('data-level'),'red','an empty meal marks the week incomplete');
+    assert(await v73.locator('[data-dp-share]').isDisabled(),'client link is blocked for an incomplete week');
+    const dessert73=await v73.evaluate(()=>{
+      const totals=[0,10,20].map(p=>{state.settings.sweetPct=p;state.dishDraft.days=Array.from({length:7},()=>({}));dishPlanner.render();
+        document.querySelector('[data-dp=week]').click();
+        return {p,full:calcTargets().kcal,plan:dishPlanner.diary().map(d=>d.plan.k),sw:state.dishDraft.days.every(d=>!(d.sw||[]).length),hint:document.querySelector('#dishPlanner').textContent.includes('залишено на смаколик')};});
+      return totals;
+    });
+    for(const d of dessert73){
+      assert(d.sw,'the treat slot stays empty after filling');
+      assert.equal(d.hint,d.p>0,'the kept treat energy is shown');
+      assert(d.plan.every(k=>Math.abs(k/(d.full*(1-d.p/100))-1)<0.085),d.p+'% treat: main meals leave the treat share free: '+d.plan.map(Math.round));
+    }
+    assert(Math.max(...dessert73[2].plan)<Math.min(...dessert73[0].plan),'a larger treat share lowers the main meals');
     assert(await v73.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
-    console.log('v73: target change recalculation offer, kept diary, undo and menu status passed');
+    console.log('v73: target change recalculation offer, kept diary, undo, menu status, client-link block and treat reserve passed');
 
 
 
