@@ -1342,3 +1342,5 @@ body[data-personal="true"]:not([data-meal-planner="pro"]) #dpSettingsLink { disp
 .dp-swap-preview li strong{white-space:nowrap}
 .dp-swap-panel button:focus-visible,.dp-home button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 @media(max-width:390px){.dp-swap-preview{grid-template-columns:minmax(0,1fr)}.dp-mini-plate{width:44px;height:44px}.dp-swap-option{flex-basis:100%}}
+.dp-energy-bar { display:block; height:.5rem; border-radius:999px; background:var(--hairline); overflow:hidden; }
+.dp-energy-bar i { display:block; height:100%; border-radius:inherit; background:var(--good, #2f8f5b); }

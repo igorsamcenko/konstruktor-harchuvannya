@@ -661,6 +661,52 @@ async function main(){
     assert.deepEqual(errors,[]);
     console.log('v75: mobile pantry, strict empty state, preview, scoped swap, undo, eaten and locked meals passed');
 
+    const v76=await browser.newPage({viewport:{width:390,height:844}});
+    v76.on('pageerror',e=>errors.push(e));
+    await v76.goto(url);await v76.locator('#forMe').click();
+    for(let i=0;i<3;i++)await v76.locator('#wizardNext').click();
+    const full76=await v76.evaluate(()=>Math.round(calcTargets().kcal).toLocaleString('uk'));
+    assert.match(await v76.locator('.dp-energy strong').innerText(),new RegExp('/ '+full76.replace(/\s/g,'\\s')+' ккал'),'the headline compares with the full daily target');
+    assert.match(await v76.locator('.dp-energy').innerText(),/залишено на смаколик/);
+    for(const mode of ['rot2','rot3','vary']){
+      await v76.locator('.dp-menu-options').evaluate(e=>e.open=true);
+      await v76.locator('select[data-dp=week-mode]').selectOption(mode);
+      await v76.locator('[data-dp=week]').click();
+      const week76=await v76.evaluate(()=>{
+        const days=state.dishDraft.days, ids=d=>['b','s1','s2','l','d'].map(m=>(d[m]||[]).map(r=>r.id).sort().join('+')).join('|');
+        return {unique:new Set(days.map(ids)).size,
+          meals:days.flatMap(d=>['l','d'].map(m=>(d[m]||[]).map(r=>({id:r.id,g:r.g}))))};
+      });
+      assert.equal(week76.unique,{rot2:2,rot3:3,vary:7}[mode],mode+': the prefilled day counts in the rotation');
+      for(const meal of week76.meals){
+        const ids=meal.map(r=>r.id);
+        assert(!(ids.some(id=>['m03','m04','m05','m06','m14','m22','m32'].includes(id))&&ids.some(id=>['c11','c13','c34','c31'].includes(id))),'no potato or bread next to dumplings or pancakes: '+ids);
+        assert(meal.reduce((a,r)=>a+r.g,0)<=650,'a main meal stays within 650 g: '+JSON.stringify(meal));
+      }
+      await v76.evaluate(()=>{state.dishDraft.days=state.dishDraft.days.map((d,i)=>i===state.activeDay?d:{});dishPlanner.render();});
+    }
+    await v76.locator('[data-dp=week]').click();
+    const buy76=await v76.locator('#dpShopping li b').allInnerTexts();
+    assert(buy76.length>5&&buy76.every(x=>!/\d[.,]\d+\s*(г|мл|скиб)/.test(x)),'shopping quantities are rounded: '+buy76.join(' | '));
+    for(const mid of ['l','d']){
+      await v76.locator('[data-dp=swap][data-mid='+mid+']').click();
+      const levels=await v76.locator('[data-swap-panel='+mid+'] .dp-swap-option').evaluateAll(xs=>xs.map(x=>x.dataset.level));
+      assert(levels.length>0);
+      assert(levels.every((l,i)=>l==='green'||levels.slice(i).every(x=>x!=='green')),'balanced swaps come first: '+levels);
+      await v76.locator('[data-dp=swap-close][data-mid='+mid+']').click();
+    }
+    const plan76=await v76.evaluate(()=>dishPlanner.diary().map(d=>d.plan.k));
+    await v76.evaluate(()=>{state.settings.sweetPct=20;renderAll();});
+    assert(await v76.locator('.dp-retarget').isVisible(),'a new treat share offers to recalculate');
+    assert.deepEqual(await v76.evaluate(()=>dishPlanner.diary().map(d=>d.plan.k)),plan76,'nothing changes before the choice');
+    await v76.locator('[data-dp=retarget]').click();
+    const after76=await v76.evaluate(()=>({main:calcTargets().kcal*0.8,plan:dishPlanner.diary().map(d=>d.plan.k)}));
+    assert(after76.plan.every(k=>Math.abs(k/after76.main-1)<0.085),'main meals follow the 20% treat share: '+after76.plan.map(Math.round));
+    assert.equal(await v76.locator('.dp-retarget').count(),0);
+    assert(await v76.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(errors,[]);
+    console.log('v76: full-target headline, treat share recalculation, rotation with today, compatible meals, rounded shopping and balanced swaps first passed');
+
 
 
 
