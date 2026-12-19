@@ -341,9 +341,10 @@ const dishPlanner = (() => {
       let next=Object.fromEntries(Object.entries(day).map(([mid,list])=>[mid,
         list.map(r=>freeRow(di,mid,r)?{...r,g:scaledGrams(r,f)}:r)]));
       // Порції мають стелю. Якщо її досягнуто, повний день доповнюємо так само, як кнопка «Баланс дня».
-      if(complete&&goal.kcal-total(next).k>0.05*goal.kcal){
+      for(let n=0;n<4&&complete&&goal.kcal-total(next).k>0.05*goal.kcal;n++){
         const [own,fresh]=topUpOptions(next,di,goal), x=own||fresh;
-        if(x){next={...next};for(const e of x.entries)next[e.mid]=[...rows(next,e.mid),e.row];}
+        if(!x)break;
+        next={...next};for(const e of x.entries)next[e.mid]=[...rows(next,e.mid),e.row];
       }
       return next;
     });
