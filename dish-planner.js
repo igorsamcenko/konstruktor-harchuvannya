@@ -38,7 +38,22 @@ const dishPlanner = (() => {
     ['dp-lentil','Сочевиця з гречкою та овочами','Lentils, buckwheat and vegetables',500,{vp07:200,c01:70,v02:120,v08:70,f02:8},'l'],
     ['dp-yogurtberry','Йогурт із яблуком і вівсянкою','Yoghurt with apple and oats',325,{d03:165,r01:120,c04:40},'b'],
     ['dp-beans','Квасоля з рисом і помідорами','Beans with rice and tomatoes',475,{vp09:180,c02:75,v02:130,v20:45,f02:8},'d'],
-    ['dp-potato','Картопля з салатом і сочевицею','Potatoes with salad and lentils',490,{c11:200,vp07:180,v02:110,f02:8},'d']
+    ['dp-potato','Картопля з салатом і сочевицею','Potatoes with salad and lentils',490,{c11:200,vp07:180,v02:110,f02:8},'d'],
+    // v78: страви без молока, яєць, глютену, горіхів і (де можна) сої, з продуктів, які вже є в базі.
+    ['dp-buck-banana','Гречана каша з бананом','Buckwheat porridge with banana',260,{c01:60,r02:100},'b'],
+    ['dp-rice-apple','Рисова каша на воді з яблуком','Rice porridge with apple',285,{c02:55,r01:120},'b'],
+    ['dp-millet-apple','Пшоняна каша на воді з яблуком','Millet porridge with apple',285,{c07:55,r01:120},'b'],
+    ['dp-tofu-scramble','Скрембл із тофу й томатами','Tofu scramble with tomatoes',240,{vp13:150,v02:100,f02:5},'b'],
+    ['dp-hummus-veg','Хумус з овочами й кукурудзою','Hummus with vegetables and corn',360,{vp11:80,v01:100,v02:80,c16:100},'s'],
+    ['dp-apple-seeds','Яблуко з гарбузовим насінням','Apple with pumpkin seeds',170,{r01:150,f09:20},'s'],
+    ['dp-chickpea-salad','Нут з огірком і томатом','Chickpeas with cucumber and tomato',310,{vp08:150,v01:80,v02:80},'s'],
+    ['dp-banana-orange','Банан і апельсин','Banana and orange',250,{r02:100,r03:150},'s'],
+    ['dp-tofu-buck','Тофу з гречкою та овочами','Tofu with buckwheat and vegetables',550,{vp13:180,c01:70,v08:80,v02:100,f02:8},'l'],
+    ['dp-tvp-rice','Соєвий текстурат з рисом і овочами','Textured soy with rice and vegetables',450,{vp14:50,c02:65,v08:80,v34:20,f02:8},'d'],
+    ['dp-chickpea-stew','Нут тушкований з овочами та рисом','Chickpea and vegetable stew with rice',560,{vp08:200,c02:60,v02:120,v08:60,f02:8},'d'],
+    ['dp-lentil-salad','Салат із сочевиці з овочами','Lentil salad with vegetables',315,{vp07:150,v02:80,v01:80,f02:5},'s'],
+    ['dp-pea-mash','Горохове пюре з морквою та огірком','Pea mash with carrot and cucumber',380,{vp10:200,v08:80,v01:100},'d'],
+    ['dp-pea-shake','Коктейль із горохового протеїну з бананом (на 250 мл води)','Pea protein shake with banana (250 ml water)',380,{vp12:30,r02:100},'s']
   ].map(([i,n,en,yieldG,parts,meal])=>({i,n,en,dish:1,ml:meal==='manual',recipe:{yieldG,parts},meal}));
   const presets=['p21','p01','p02','p09','p18','d02','d03','d01','c11','c13','c01','c02','c04','r01','r02','r03','v01','v02','v08','f01','f02','f13','vp07','vp09','vp10'];
   const makeParts=parts=>Object.fromEntries(Object.entries(parts).filter(([id,g])=>cleanId(id)&&isGram(g,10000)).slice(0,20));
@@ -173,6 +188,8 @@ const dishPlanner = (() => {
   const autoCaps={d08:60,d09:50,'dp-eggs-whole':165,f13:40,c13:105,c25:105,c26:105,f03:15,f27:15,f01:15,f02:15,p18:165,r02:150,d01:300,d02:250,d03:250,p20:200,p21:200,vp07:200,vp09:200};
   const quickFood=p=>!!p&&(p.i.startsWith('dp-')||['m19','m20','m30','m31'].includes(p.i));
   const MAIN_MASS=650;
+  /* Для дуже високої норми (набір маси, великі навантаження) основний прийом може бути більшим, але не понад 900 г. */
+  const mainMass=t=>Math.round(Math.max(MAIN_MASS,Math.min(900,(t?.kcal||0)*0.25)));
   /* Кулінарна сумісність: страва з тістом, картоплею, крупою чи локшиною вже є гарніром,
      тож до неї не додаємо картоплю, а хліб — лише до супу. Дві такі страви в одному прийомі не поєднуємо. */
   const STARCH=new Set(['flour','potato','noodle']);
@@ -517,7 +534,7 @@ const dishPlanner = (() => {
             const topping=['d08','d09'].includes(q.i), h=recommendedGrams(q,topping?budget*0.12:budget*0.34);
             const g=recommendedGrams(p,topping&&h?budget-q.k*h/100:budget*0.66);
             const list=g&&h?[{id:p.i,g,lock:false},{id:q.i,g:h,lock:false}]:null;
-            return list&&!mealClash(list)&&(m.id.startsWith('s')||countMass(list)<=MAIN_MASS)?[list]:[];
+            return list&&!mealClash(list)&&(m.id.startsWith('s')||countMass(list)<=mainMass(t))?[list]:[];
           });
       });
       const candidates=[...singles,...pairs].flatMap(list=>{
@@ -959,7 +976,7 @@ const dishPlanner = (() => {
     const oldSet=sig(list), seen=new Map();
     const valid=n=>limitAllows(n,di,unchanged)&&available(n)&&!fixed.some(r=>r.id===n.i);
     const add=(entries,title)=>{
-      if(!entries.length||entries.length+fixed.length>14||countMass([...fixed,...entries])>(kind==='s'?380:MAIN_MASS)||mealClash([...fixed,...entries]))return;
+      if(!entries.length||entries.length+fixed.length>14||countMass([...fixed,...entries])>(kind==='s'?380:mainMass(t))||mealClash([...fixed,...entries]))return;
       const xs=entries.map(item);
       if(xs.some(x=>!x)||sig([...fixed,...entries])===oldSet)return;
       const gain=xs.reduce((a,x)=>sum(a,x.tot),zero()), after=sum(rest,gain);
@@ -1020,7 +1037,11 @@ const dishPlanner = (() => {
   function swapHtml(day,m,di,t){
     if(swap?.store!==draft()||swap.mid!==m.id||swap.key!==swapKey(di,day,t,m.id)||!maySwap(di,day,m.id))return '';
     const a=swap.options,n=swap.selected, x=a[n];
-    return '<div class="dp-swap-panel" data-swap-panel="'+m.id+'"><label class="dp-swap-filter"><input type="checkbox" data-dp="swap-home" data-mid="'+m.id+'" '+(swap.only?'checked':'')+'> '+tr('Лише з того, що є','Only what I have')+'</label>'+
+    const label=escape(mealLabel(m));
+    return '<div class="dp-sheet-backdrop" data-dp="swap-dismiss" data-mid="'+m.id+'" aria-hidden="true"></div>'+
+      '<div class="dp-swap-panel dp-sheet" data-swap-panel="'+m.id+'" role="dialog" aria-modal="true" aria-labelledby="dp-sheet-title-'+m.id+'">'+
+      '<div class="dp-sheet-head"><b id="dp-sheet-title-'+m.id+'">'+tr('Замінити: ','Swap: ')+label+'</b><button type="button" class="dp-sheet-close" data-dp="swap-dismiss" data-mid="'+m.id+'" aria-label="'+tr('Закрити','Close')+'">✕</button></div>'+
+      '<label class="dp-swap-filter"><input type="checkbox" data-dp="swap-home" data-mid="'+m.id+'" '+(swap.only?'checked':'')+'> '+tr('Лише з того, що є','Only what I have')+'</label>'+
       (a.length?'<div class="dp-swap-options">'+a.map((o,i)=>(o.tag==='warn'&&a[i-1]?.tag!=='warn'?'<p class="hint dp-swap-warn-head">'+tr('Інші варіанти погіршують баланс дня:','Other options make the day less balanced:')+'</p>':'')+
         '<button type="button" class="dp-swap-option" data-dp="swap-preview" data-mid="'+m.id+'" data-index="'+i+'" data-level="'+o.level+'" aria-pressed="'+(i===n)+'">'+
         (o.tag&&o.tag!=='warn'?'<em class="dp-swap-tag">'+tr(...{best:['Найкращий баланс','Best balance'],home:['Є вдома','At home'],quick:['Найшвидше','Quickest']}[o.tag])+'</em>':'')+
@@ -1112,6 +1133,8 @@ const dishPlanner = (() => {
         '<div class="dp-actions"><button type="button" class="btn primary" data-dp="retarget">'+tr('Перерахувати порції','Recalculate servings')+'</button><button type="button" class="btn" data-dp="retarget-keep">'+tr('Залишити як є','Keep as is')+'</button></div></div>':'')+
       energyHtml(tot,full,t,day,di)+
       (today?statusHtml(today.level,today.issues.join('; ')):'')+
+      (today&&today.level!=='green'&&['vegan','vegetarian'].includes(state.profile.diet)&&!state.settings.powder&&tot.p<0.9*t.prot?
+        '<p class="hint">'+tr('Рослинного білка з цих страв не вистачає до норми. Можна дозволити гороховий протеїн у «Нормах і налаштуваннях», і він з’явиться в перекусах.','Plant dishes do not reach the protein target. You can allow pea protein in “Targets and settings” to add it to snacks.')+'</p>':'')+
       '<details class="dp-more dp-full-totals"><summary><span class="dp-head-macros">'+tr('Білки ','Protein ')+Math.round(tot.p)+tr(' г · Жири ',' g · Fat ')+Math.round(tot.f)+tr(' г · Вуглеводи ',' g · Carbs ')+Math.round(tot.cb)+tr(' г',' g')+'</span></summary>'+nutrientHtml(tot,t)+'</details>'+
       '<p class="hint" role="status">'+escape(notice)+'</p>'+
       (can&&incomplete||availableUndo&&can&&!undo.mid?'<div class="dp-actions">'+(can&&incomplete?'<button type="button" class="btn primary" data-dp="fill">'+tr('Заповнити й доповнити прийоми','Fill and complete meals')+'</button>':'')+
@@ -1233,6 +1256,10 @@ const dishPlanner = (() => {
       draft().mode=b.dataset.dpMode;notice='';syncFormFromState();renderAll();
     });
     const box=byId('dishPlanner');
+    box.addEventListener('keydown',e=>{
+      if(e.key!=='Escape'||!swap)return;
+      const mid=swap.mid;swap=null;render();box.querySelector('[data-dp=swap][data-mid="'+mid+'"]')?.focus();
+    });
     box.addEventListener('click',e=>{
       const b=e.target.closest('button[data-dp]');if(!b||!activeMode()||planBlock())return;
       const {dp,mid}=b.dataset, n=+(b.dataset.index??-1), di=state.activeDay, day=draft().days[di]||{};
@@ -1256,7 +1283,7 @@ const dishPlanner = (() => {
         }
         rerender();box.querySelector('[data-dp=home-stock][data-food="'+id+'"]')?.focus();return;
       }
-      if(['swap','swap-preview','swap-apply','swap-close'].includes(dp)){
+      if(['swap','swap-preview','swap-apply','swap-close','swap-dismiss'].includes(dp)){
         if(!mealIds().includes(mid)||!maySwap(di,day,mid))return;
         const t=planTargets(day,di,calcTargets()),m=getPlan().find(x=>x.id===mid),key=swapKey(di,day,t,mid);
         const valid=swap?.store===draft()&&swap.mid===mid&&swap.key===key;
@@ -1267,7 +1294,7 @@ const dishPlanner = (() => {
           swap=null;editDay({...day,[mid]:[...fixed,...opt.entries]},mealLabel(getPlan().find(x=>x.id===mid))+tr(' замінено',' swapped'),mid);
           box.querySelector('[data-dp=swap][data-mid="'+mid+'"]')?.focus();return;
         }
-        if(dp==='swap-close'||(dp==='swap'&&valid))swap=null;
+        if(dp==='swap-close'||dp==='swap-dismiss'||(dp==='swap'&&valid))swap=null;
         else if(dp==='swap')swap={store:draft(),mid,key,only:false,selected:-1,options:swapOptions(day,m,di,t)};
         else if(valid&&swap.options[n])swap.selected=n;else return;
         render();
@@ -1343,9 +1370,10 @@ const dishPlanner = (() => {
           const goal=planTargets(planned,idx,t), result=fillWeekDay(planned,idx,goal,mode,anchors,seen);
           /* Якщо реальні порції не дотягують до норми (наприклад, сніданок уже позначено з'їденим без страв),
              день доповнюємо невеликою добавкою так само, як «Баланс дня». */
-          if(!result.stopped&&mandatory().every(m=>rows(result.day,m.id).length||isDone(idx,m.id))&&total(result.day).k<0.92*goal.kcal){
+          for(let n=0;n<3&&!result.stopped&&mandatory().every(m=>rows(result.day,m.id).length||isDone(idx,m.id))&&total(result.day).k<0.92*goal.kcal;n++){
             const [own,fresh]=topUpOptions(result.day,idx,goal), x=own||fresh;
-            if(x){result.day={...result.day};for(const e of x.entries)result.day[e.mid]=[...rows(result.day,e.mid),e.row];}
+            if(!x)break;
+            result.day={...result.day};for(const e of x.entries)result.day[e.mid]=[...rows(result.day,e.mid),e.row];
           }
           draft().days[idx]=result.day;
           if(!result.stopped&&mandatory().every(m=>rows(result.day,m.id).length)){

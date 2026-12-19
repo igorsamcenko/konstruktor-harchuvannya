@@ -715,6 +715,45 @@ async function main(){
     assert.deepEqual(errors,[]);
     console.log('v76: full-target headline, treat share recalculation, rotation with today, compatible meals, rounded shopping and balanced swaps first passed');
 
+    const v78=await browser.newPage({viewport:{width:390,height:844}});
+    v78.on('pageerror',e=>errors.push(e));
+    await v78.goto(url);await v78.locator('#forMe').click();
+    for(let i=0;i<3;i++)await v78.locator('#wizardNext').click();
+    await v78.locator('[data-dp=swap][data-mid=d]').click();
+    const sheet78=v78.locator('[data-swap-panel=d]');
+    assert.equal(await sheet78.getAttribute('role'),'dialog');
+    const box78=await sheet78.boundingBox();
+    assert(box78&&box78.y>=0&&box78.y+box78.height<=844+1,'the swap window fits the phone screen: '+JSON.stringify(box78));
+    await v78.keyboard.press('Escape');
+    assert.equal(await v78.locator('[data-swap-panel]').count(),0,'Escape closes the swap window');
+    await v78.locator('[data-dp=swap][data-mid=d]').click();
+    await v78.locator('.dp-sheet-close').click();
+    assert.equal(await v78.locator('[data-swap-panel]').count(),0,'the close button closes the swap window');
+    const scenarios78={
+      'lactose, gluten and egg':"state.settings.activePresets=['lactose','gluten','egg'];",
+      'vegan gain':"state.profile.diet='vegan';state.profile.goal='gain';",
+      'very high target':"state.profile.sex='m';state.profile.weight=105;state.profile.height=192;state.profile.age=28;state.profile.goal='gain';state.profile.training=0.3;state.profile.lifestyle=0.2;"
+    };
+    for(const [label,setup] of Object.entries(scenarios78)){
+      const page=await browser.newPage({viewport:{width:390,height:844}});
+      page.on('pageerror',e=>errors.push(e));
+      await page.goto(url);await page.locator('#forMe').click();
+      await page.evaluate(code=>{(0,eval)(code);syncExcludedSettings();clearExclusionCache();},setup);
+      for(let i=0;i<3;i++)await page.locator('#wizardNext').click();
+      await page.locator('[data-dp=week]').click();
+      const r=await page.evaluate(()=>{
+        const t=calcTargets(), share=getPlan().find(m=>m.id==='sw')?.share||0;
+        return {main:t.kcal*(1-share),prot:t.prot,plan:dishPlanner.diary().map(d=>d.plan),
+          empty:state.dishDraft.days.some(d=>getPlan().some(m=>m.id!=='sw'&&!(d[m.id]||[]).length))};
+      });
+      assert(!r.empty,label+': every main meal is filled');
+      assert(r.plan.every(d=>Math.abs(d.k/r.main-1)<0.085),label+': energy near target: '+r.plan.map(d=>Math.round(d.k)));
+      assert(r.plan.every(d=>d.p>=0.8*r.prot),label+': protein close to target: '+r.plan.map(d=>Math.round(d.p)));
+      await page.close();
+    }
+    assert.deepEqual(errors,[]);
+    console.log('v78: swap window (fits the screen, Escape and close), filled meals with lactose/gluten/egg limits, vegan gain protein and a very high target passed');
+
 
 
 
