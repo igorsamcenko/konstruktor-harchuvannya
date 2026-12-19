@@ -754,6 +754,27 @@ async function main(){
     assert.deepEqual(errors,[]);
     console.log('v78: swap window (fits the screen, Escape and close), filled meals with lactose/gluten/egg limits, vegan gain protein and a very high target passed');
 
+    const v79=await browser.newPage({viewport:{width:390,height:844}});
+    v79.on('pageerror',e=>errors.push(e));
+    await v79.goto(url);await v79.locator('#forMe').click();
+    for(let i=0;i<3;i++)await v79.locator('#wizardNext').click();
+    const shown79=async mid=>{
+      await v79.locator('[data-dp=pick][data-mid='+mid+']:not([data-index])').click();
+      const ids=await v79.locator('#dpSearchList [data-dp-match]').evaluateAll(xs=>xs.map(x=>x.dataset.dpMatch));
+      const cats=await v79.evaluate(ids=>ids.map(id=>PRODUCTS.find(p=>p.i===id)?.c||'dish'),ids);
+      await v79.locator('#dpChooseCancel').click();
+      return {ids,cats};
+    };
+    const treat79=await shown79('sw');
+    assert(treat79.ids.length>=5&&!treat79.ids.some(id=>['p18','c13','p01','c11'].includes(id)),'treat choices are not eggs, bread, chicken or potatoes: '+treat79.ids);
+    assert(treat79.cats.every(c=>['sweet','fruit','dairy','dish'].includes(c)),'treat choices are sweets, fruit or desserts: '+treat79.cats);
+    const lunch79=await shown79('l');
+    assert(!lunch79.cats.includes('sweet'),'lunch choices start with dishes and staples: '+lunch79.ids);
+    const breakfast79=await shown79('b');
+    assert(breakfast79.ids.length>=5&&!breakfast79.ids.some(id=>['p01','c11','s01'].includes(id)),'breakfast choices fit breakfast: '+breakfast79.ids);
+    assert.deepEqual(errors,[]);
+    console.log('v79: meal-aware choices for treats, breakfast and lunch passed');
+
 
 
 

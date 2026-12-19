@@ -53,7 +53,38 @@ const dishPlanner = (() => {
     ['dp-chickpea-stew','Нут тушкований з овочами та рисом','Chickpea and vegetable stew with rice',560,{vp08:200,c02:60,v02:120,v08:60,f02:8},'d'],
     ['dp-lentil-salad','Салат із сочевиці з овочами','Lentil salad with vegetables',315,{vp07:150,v02:80,v01:80,f02:5},'s'],
     ['dp-pea-mash','Горохове пюре з морквою та огірком','Pea mash with carrot and cucumber',380,{vp10:200,v08:80,v01:100},'d'],
-    ['dp-pea-shake','Коктейль із горохового протеїну з бананом (на 250 мл води)','Pea protein shake with banana (250 ml water)',380,{vp12:30,r02:100},'s']
+    ['dp-pea-shake','Коктейль із горохового протеїну з бананом (на 250 мл води)','Pea protein shake with banana (250 ml water)',380,{vp12:30,r02:100},'s'],
+    // v79: прості страви з продуктів бази (сира вага м'яса й риби, суха вага круп; вихід — орієнтовна вага готової страви).
+    ['dp-buck-mush','Гречка з печерицями й цибулею','Buckwheat with mushrooms and onion',360,{c01:70,v12:150,v20:40,f02:8},'l'],
+    ['dp-liver-onion','Печінка куряча з цибулею і гречкою','Chicken liver with onion and buckwheat',350,{p08:150,v20:60,c01:60,f02:8},'d'],
+    ['dp-herring-potato','Оселедець з вареною картоплею і цибулею','Herring with boiled potatoes and onion',325,{p23:80,c11:220,v20:20,f02:5},'d'],
+    ['dp-mackerel-potato','Скумбрія запечена з печеною картоплею й огірком','Baked mackerel with baked potatoes and cucumber',450,{p14:150,c31:200,v01:100},'d'],
+    ['dp-turkey-bulgur','Індичка з булгуром і овочами','Turkey with bulgur and vegetables',460,{p02:150,c05:60,v07:80,v02:80,f02:8},'l'],
+    ['dp-pasta-cheese','Макарони з сиром','Pasta with cheese',255,{c10:80,f13:30,f27:5},'l'],
+    ['dp-rice-veg','Рис з овочами','Rice with vegetables',410,{c02:70,v36:200,f02:8},'l'],
+    ['dp-cabbage-stew','Капуста тушкована з морквою','Braised cabbage with carrot',330,{v03:300,v08:60,v34:20,f02:10},'d'],
+    ['dp-chicken-rice','Курка з рисом і овочами','Chicken with rice and vegetables',510,{p01:180,c02:70,v36:150,f02:8},'l'],
+    ['dp-pork-buck','Свинина з гречкою та огірком','Pork with buckwheat and cucumber',420,{p05:150,c01:70,v01:100,f02:6},'d'],
+    ['dp-beef-potato','Яловичина тушкована з картоплею й морквою','Braised beef with potatoes and carrot',450,{p03:150,c11:220,v08:60,v20:40,f02:6},'l'],
+    ['dp-hake-rice','Хек з рисом і помідорами','Hake with rice and tomatoes',455,{p09:180,c02:65,v02:120,f02:6},'d'],
+    ['dp-cod-broccoli','Тріска з броколі та картоплею','Cod with broccoli and potatoes',455,{p11:180,v04:150,c11:150,f01:6},'d'],
+    ['dp-turkey-pasta','Макарони з індичим фаршем у томаті','Pasta with turkey mince in tomato',480,{p34:130,c10:70,v41:150,v20:30,f02:6},'l'],
+    ['dp-chicken-salad','Салат з куркою й овочами','Chicken and vegetable salad',380,{p01:130,v10:60,v02:100,v01:100,f01:10},'l'],
+    ['dp-tuna-pasta','Паста з тунцем і помідорами чері','Pasta with tuna and cherry tomatoes',400,{c10:70,p15:100,v39:100,f01:8},'l'],
+    ['dp-shrimp-rice','Креветки з рисом і овочами','Shrimp with rice and vegetables',480,{p45:150,c02:65,v36:150,f02:6},'d'],
+    ['dp-carp-potato','Короп запечений з картоплею і салатом','Baked carp with potatoes and salad',450,{p24:180,c31:200,v18:100},'d'],
+    ['dp-trout-buck','Форель з гречкою та огірком','Trout with buckwheat and cucumber',410,{p44:150,c01:60,v01:100},'d'],
+    ['dp-omelet-cheese','Омлет із сиром','Cheese omelette',180,{p18:110,d05:50,f13:20,f02:5},'b'],
+    ['dp-boiled-eggs','Яйця варені з хлібом і огірком','Boiled eggs with bread and cucumber',245,{p18:110,c13:35,v01:100},'b'],
+    ['dp-cottage-berry','Кисломолочний сир з ягодами й медом','Cottage cheese with berries and honey',260,{p20:150,r33:100,s06:10},'b'],
+    ['dp-buck-milk','Гречана каша на молоці','Buckwheat porridge with milk',300,{c01:50,d05:200},'b'],
+    ['dp-semolina','Манна каша на молоці','Semolina porridge with milk',290,{c23:40,d05:250},'b'],
+    ['dp-kefir-banana','Кефір з бананом','Kefir with banana',350,{d01:250,r02:100},'s'],
+    ['dp-ham-sandwich','Бутерброд з курячою шинкою й помідором','Chicken ham and tomato sandwich',105,{c13:35,p35:40,v02:30},'s'],
+    ['dp-brynza-sandwich','Бутерброд з бринзою й огірком','Brynza and cucumber sandwich',105,{c13:35,f23:30,v01:40},'s'],
+    ['dp-salmon-sandwich','Бутерброд з лососем і крем-сиром','Salmon and cream cheese sandwich',80,{c13:35,p42:30,dpcream:15},'s'],
+    ['dp-apple-walnut','Яблуко з волоськими горіхами','Apple with walnuts',165,{r01:150,f04:15},'s'],
+    ['dp-yogurt-berries','Йогурт натуральний з ягодами','Natural yoghurt with berries',260,{d03:180,r33:80},'s']
   ].map(([i,n,en,yieldG,parts,meal])=>({i,n,en,dish:1,ml:meal==='manual',recipe:{yieldG,parts},meal}));
   const presets=['p21','p01','p02','p09','p18','d02','d03','d01','c11','c13','c01','c02','c04','r01','r02','r03','v01','v02','v08','f01','f02','f13','vp07','vp09','vp10'];
   const makeParts=parts=>Object.fromEntries(Object.entries(parts).filter(([id,g])=>cleanId(id)&&isGram(g,10000)).slice(0,20));
@@ -184,7 +215,7 @@ const dishPlanner = (() => {
       return !p.brk&&p.meal!=='b'&&p.meal!=='s';
     }).concat(mid==='sw'?PRODUCTS.filter(p=>p.c==='sweet'&&!p.manualOnly&&p.core&&available(p)):[]);
   }
-  const typical={'dp-eggs-whole':110,f13:30,c13:70,c25:70,c26:70,f03:10,f27:10,f01:10,f02:10,p18:55,r02:120,d01:250,dpcoffee:200,dptea:200,'dp-coffee-milk':220,'dp-cappuccino':180,'dp-latte':250,'dp-tea-sugar':205,dpgouda:30,dpedam:30,dpcheddar:30,dpparm:20,dpcream:25,dpsausage:50,dpsalami:35,dpham:50,dpbacon:30,dpketchup:15,dpmustard:10,dpsoysauce:10,dpwhitebread:35,dpbaguette:35,dpfries:100,rice:150,buck:150,dppasta:150,d02:170,d03:170,p20:150,p21:150};
+  const typical={s01:25,s02:25,s45:25,s12:20,s06:15,s18:20,s19:20,s17:20,s24:15,s08:30,s23:30,s13:30,s20:40,s03:30,s04:30,s05:30,s07:30,'dp-eggs-whole':110,f13:30,c13:70,c25:70,c26:70,f03:10,f27:10,f01:10,f02:10,p18:55,r02:120,d01:250,dpcoffee:200,dptea:200,'dp-coffee-milk':220,'dp-cappuccino':180,'dp-latte':250,'dp-tea-sugar':205,dpgouda:30,dpedam:30,dpcheddar:30,dpparm:20,dpcream:25,dpsausage:50,dpsalami:35,dpham:50,dpbacon:30,dpketchup:15,dpmustard:10,dpsoysauce:10,dpwhitebread:35,dpbaguette:35,dpfries:100,rice:150,buck:150,dppasta:150,d02:170,d03:170,p20:150,p21:150};
   const autoCaps={d08:60,d09:50,'dp-eggs-whole':165,f13:40,c13:105,c25:105,c26:105,f03:15,f27:15,f01:15,f02:15,p18:165,r02:150,d01:300,d02:250,d03:250,p20:200,p21:200,vp07:200,vp09:200};
   const quickFood=p=>!!p&&(p.i.startsWith('dp-')||['m19','m20','m30','m31'].includes(p.i));
   const MAIN_MASS=650;
@@ -201,6 +232,8 @@ const dishPlanner = (() => {
     const st=e.filter(([k])=>STARCH.has(k)||ingredient(k)?.c==='carb').reduce((a,[,g])=>a+g,0);
     const v=all>0&&st/all>=0.1;starchCache.set(p.i,v);return v;
   }
+  // Сметана пасує до страв із тіста чи картоплі (вареники, деруни, пельмені, млинці), а не до круп чи соєвого текстурату.
+  const doughDish=p=>!!p?.recipe?.parts&&Object.entries(p.recipe.parts).some(([k,g])=>['flour','potato','c11'].includes(k)&&g/Object.values(p.recipe.parts).reduce((a,b)=>a+b,0)>=0.1);
   const soupDish=p=>/борщ|юшка|суп|капусняк/i.test(p?.n||'');
   const sideStarch=p=>!!p&&!p.recipe&&(p.c==='carb'||/картопл|хліб|батон|рис|гречк|макарон|булгур|кус-кус/i.test(p.n||''));
   function mealClash(list){
@@ -531,7 +564,7 @@ const dishPlanner = (() => {
         if(['l','d'].includes(m.id)&&sweetMain(p))return [];
         const complements=m.id.startsWith('s')?['r01','r02','d02','p21']:
           m.id==='b'?['r02','d02','p21','c13']:m.id==='l'&&state.settings.cold?['c13','d02','r02']:
-          starchyDish(p)?['d08','v18','v01','v02','v08']:['c11','c13','v01','v02','v08'];
+          starchyDish(p)?(doughDish(p)&&!soupDish(p)?['d08','v18','v01','v02','v08']:['v18','v01','v02','v08']):['c11','c13','v01','v02','v08'];
         return complements.map(get).filter(q=>q&&q.i!==p.i&&available(q))
           .flatMap(q=>{
             const topping=['d08','d09'].includes(q.i), h=recommendedGrams(q,topping?budget*0.12:budget*0.34);
@@ -694,6 +727,27 @@ const dishPlanner = (() => {
   function option(p){return '<option value="'+escape(p.i)+'">'+escape(name(p))+'</option>';}
   const group=(label,ps)=>ps.length?'<optgroup label="'+escape(label)+'">'+ps.map(option).join('')+'</optgroup>':'';
   const popular=['p18','f13','c13','r02','p01','d05','p20','c11','c02','dp-coffee-milk'];
+  /* Вибір за прийомом: спершу те, що пасує до прийому; решта лишається в пошуку й «Усі», але нижче. */
+  const mealPopular={
+    sw:['s01','r02','r12','s09','s18','s06','d24','s08','m05','r01'],
+    b:['dp-oats','dp-eggs-whole','m08','m19','dp-porridge-milk','dp-omelet-cheese','dp-buck-milk','dp-cottage-berry','dp-toast','p18'],
+    s:['dp-banana','dp-apple','dp-cheese-sandwich','dp-ham-sandwich','dp-kefir-banana','dp-yogurt-berries','dp-apple-walnut','r01','r02','d02'],
+    main:['dp-buck','dp-chicken-rice','m01','m25','m35','dp-turkey-bulgur','dp-hake-rice','p01','c01','c11']
+  };
+  const nutsSeeds=new Set(['f04','f05','f06','f07','f09','f19','f21','f31','f32','f33']);
+  const dessertDairy=new Set(['d13','d23','d24','s16']);
+  const mealKind=mid=>mid==='sw'?'sw':mid==='b'?'b':mid?.startsWith('s')?'s':['l','d'].includes(mid)?'main':null;
+  function mealFit(p,mid){
+    const kind=mealKind(mid);
+    if(!kind||!p)return 0;
+    const sweet=p.c==='sweet'||sweetMain(p)||dessertDairy.has(p.i);
+    if(kind==='sw')return sweet||p.c==='fruit'?0:p.c==='dairy'&&!p.add||nutsSeeds.has(p.i)?1:2;
+    if(p.ml)return kind==='main'?2:1;
+    if(kind==='b')return p.meal==='b'||(p.brk&&p.c!=='fruit')?0:p.meal==='s'||p.c==='fruit'||p.c==='dairy'||['f13','f23','f28','dpcream'].includes(p.i)?1:2;
+    if(kind==='s')return p.meal==='s'||p.c==='fruit'||(p.c==='dairy'&&!p.add)||nutsSeeds.has(p.i)?0:p.meal==='b'||p.brk||sweet?1:2;
+    if(p.recipe)return p.meal==='b'||p.meal==='s'||p.meal==='manual'||sweet?2:0;
+    return ['protein','carb','veg'].includes(p.c)&&!p.brk||['protein','carb'].includes(p.c)?0:p.c==='fat'||p.c==='dairy'?1:2;
+  }
   let filterMode='popular';
   function refreshOptions(){
     const form=byId('dpChoose'), select=form.elements.food, value=select.value;
@@ -705,9 +759,13 @@ const dishPlanner = (() => {
     if(!search&&filterMode==='recent')ranked=ranked.filter(x=>recent.includes(x.p.i));
     if(!search&&filterMode==='favorites')ranked=ranked.filter(x=>fav.includes(x.p.i));
     const pos=(xs,id)=>xs.includes(id)?xs.indexOf(id):999;
+    const mid=current?.mid, kind=mealKind(mid), top=kind?mealPopular[kind]:popular;
+    const fit=new Map(ranked.map(x=>[x.p.i,mealFit(x.p,mid)]));
+    if(!search&&filterMode==='popular'&&kind)ranked=ranked.filter(x=>fit.get(x.p.i)===0);
     ranked.sort((a,b)=>b.n-a.n||
       (filterMode==='recent'?pos(recent,a.p.i)-pos(recent,b.p.i):0)||
-      pos(popular,a.p.i)-pos(popular,b.p.i)||pos(recent,a.p.i)-pos(recent,b.p.i)||name(a.p).localeCompare(name(b.p)));
+      (search?pos(popular,a.p.i)-pos(popular,b.p.i):fit.get(a.p.i)-fit.get(b.p.i)||pos(top,a.p.i)-pos(top,b.p.i))||
+      pos(recent,a.p.i)-pos(recent,b.p.i)||name(a.p).localeCompare(name(b.p)));
     const limitShown=search?14:filterMode==='all'?24:10;
     select.innerHTML='<option value=""></option>'+all.map(option).join('');
     if(all.some(p=>p.i===value))select.value=value;
