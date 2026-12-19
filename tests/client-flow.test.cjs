@@ -761,7 +761,7 @@ async function main(){
     const shown79=async mid=>{
       await v79.locator('[data-dp=pick][data-mid='+mid+']:not([data-index])').click();
       const ids=await v79.locator('#dpSearchList [data-dp-match]').evaluateAll(xs=>xs.map(x=>x.dataset.dpMatch));
-      const cats=await v79.evaluate(ids=>ids.map(id=>PRODUCTS.find(p=>p.i===id)?.c||'dish'),ids);
+      const cats=await v79.evaluate(ids=>ids.map(id=>{const p=PRODUCTS.find(q=>q.i===id);return !p||p.recipe?'dish':p.c;}),ids);
       await v79.locator('#dpChooseCancel').click();
       return {ids,cats};
     };
