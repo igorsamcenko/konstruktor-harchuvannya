@@ -1069,6 +1069,65 @@ async function main(){
     console.log('v85: Done returns from long lists, search and review, categories stay visible, selections and amounts persist');
 
 
+    const v86=await browser.newPage({viewport:{width:390,height:844},colorScheme:'dark'});
+    v86.on('pageerror',e=>errors.push(e));
+    await v86.goto(url);
+    await v86.locator('#forMe').click();
+    for(let i=0;i<3;i++)await v86.locator('#wizardNext').click();
+    const plan86=(foods,mode)=>v86.evaluate(({foods,mode})=>{
+      Object.assign(state.dishDraft,{days:Array.from({length:7},()=>({})),period:1,pantryMode:mode,pantry:foods.split(' '),amounts:{}});
+      dishPlanner.initialize();
+      dishPlanner.render();
+      const quantity=id=>parseInt(document.querySelector('[data-dp-stock="'+id+'"]')?.closest('li').querySelector('b').textContent||'0',10);
+      const day=state.dishDraft.days[state.activeDay];
+      return {day,eggs:quantity('p18'),tuna:quantity('p15'),level:document.querySelector('.dp-day-intro .dp-status').dataset.level};
+    },{foods,mode});
+    for(const mode of ['prefer','only']){
+      const result=await plan86('p18 c13 p15 p01 c01 c02 v01 v02 f02',mode);
+      assert.equal(result.level,'green','a balanced plan is possible with these nine ingredients');
+      assert(result.eggs>0&&result.eggs<=3&&result.tuna>0&&result.tuna<=150,JSON.stringify(result));
+      assert.equal(Object.values(result.day).filter(list=>list.some(r=>['p18','dp-eggs-whole','dp-boiled-eggs'].includes(r.id))).length,1);
+    }
+    const eggs86=await plan86('p18','only');
+    assert(eggs86.eggs>0&&eggs86.eggs<=3&&eggs86.level==='red','never fill empty slots by piling on eggs');
+    const fish86=await plan86('p15 c02 v08 v01 p18 c13','only');
+    assert(fish86.tuna>0&&fish86.tuna<=150&&fish86.eggs<=3);
+    const limited86=await plan86('p01 p18 c01 v01 v02','only');
+    assert(limited86.day.l?.length&&limited86.eggs<=3,'leave room for lunch with a single grain');
+    await plan86('p18 c13 p15 p01 c01 c02 v01 v02 f02','prefer');
+    const warnings86=await v86.evaluate(()=>{
+      const day=state.dishDraft.days[state.activeDay];
+      const check=(b,s1)=>{
+        Object.assign(day,{b,s1});
+        dishPlanner.render();
+        const el=document.querySelector('.dp-day-intro .dp-status');
+        return [el.dataset.level,el.textContent,day.b[0].g,day.s1[0].g];
+      };
+      return [
+        check([{id:'p18',g:165,lock:true},{id:'c13',g:70}],[{id:'p18',g:110}]),
+        check([{id:'dp-omelet-cheese',g:180}],[{id:'p18',g:55}]),
+        check([{id:'dp-omelet-cheese',g:270}],[{id:'p18',g:55}]),
+        check([{id:'p20',g:180}],[{id:'p21',g:150}]),
+        check([{id:'f04',g:35}],[{id:'f05',g:30}])
+      ];
+    });
+    assert.equal(warnings86[0][0],'yellow');
+    assert.match(warnings86[0][1],/Яйця · 5 шт.*2 прийомах/);
+    assert.deepEqual(warnings86[0].slice(2),[165,110],'a warning preserves manually entered servings');
+    assert.match(warnings86[1][1],/Яйця · 3 шт.*2 прийомах/);
+    assert.match(warnings86[2][1],/Яйця · 4 шт/);
+    assert.match(warnings86[3][1],/Кисломолочний сир · 330 г/);
+    assert.match(warnings86[4][1],/Горіхи та насіння · 65 г/);
+    await v86.locator('.fr-panel summary').click();
+    for(const colorScheme of ['dark','light']){
+      await v86.emulateMedia({colorScheme});
+      const hues=selector=>v86.locator(selector).evaluateAll(nodes=>new Set(nodes.map(el=>getComputedStyle(el).backgroundColor)).size);
+      assert.equal(await hues('.fr-panel [data-cat-stock]'),12);
+      assert.equal(await hues('.dp-meals .dp-meal-title'),5);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('v86: daily portions, recipe yields, scarce stock, manual plans, fridge and meal colors passed');
+
   } finally {
     await browser.close();
   }

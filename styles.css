@@ -1,5 +1,7 @@
 :root{
     color-scheme: light;
+    --tile-bg:93%; --tile-edge:76%; --tile-text:22%; --meal-base:98%; --meal-band:87%; --meal-edge:76%; --meal-text:21%;
+    --cold-base:#eff6ff; --cold-edge:#9cbcf5; --cold-ink:#1a479a; --cold-action:#2258bd; --cold-text:#fff;
     --page:#f5f7f4; --surface:#ffffff; --field:#fbfdfc; --track:#edf2ef;
     --ink:#13201c; --ink-2:#53615b; --muted:#66726c;
     --hairline:#dde6e1; --border:rgba(19,32,28,0.10);
@@ -17,6 +19,8 @@
   /* темна тема: ті самі ролі, кроки підібрані під темну поверхню */
   :root[data-theme="dark"]{
     color-scheme: dark;
+    --tile-bg:24%; --tile-edge:44%; --tile-text:93%; --meal-base:12%; --meal-band:25%; --meal-edge:35%; --meal-text:88%;
+    --cold-base:#162744; --cold-edge:#456eb0; --cold-ink:#c6deff; --cold-action:#94c4ff; --cold-text:#0b2451;
     --page:#0e1513; --surface:#16201d; --field:#1d2925; --track:#24332e;
     --ink:#f4fbf8; --ink-2:#bfd0c9; --muted:#879991;
     --hairline:#2d4039; --border:rgba(244,251,248,0.10);
@@ -34,6 +38,8 @@
   @media(prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
       color-scheme: dark;
+    --tile-bg:24%; --tile-edge:44%; --tile-text:93%; --meal-base:12%; --meal-band:25%; --meal-edge:35%; --meal-text:88%;
+    --cold-base:#162744; --cold-edge:#456eb0; --cold-ink:#c6deff; --cold-action:#94c4ff; --cold-text:#0b2451;
       --page:#0e1513; --surface:#16201d; --field:#1d2925; --track:#24332e;
       --ink:#f4fbf8; --ink-2:#bfd0c9; --muted:#879991;
       --hairline:#2d4039; --border:rgba(244,251,248,0.10);
@@ -1154,7 +1160,7 @@
 .dp-modes{margin:0 0 1rem}
 .dp-modes [aria-pressed=true]{background:#176365;color:#fff;border-color:#176365}
 .dp-top,.dp-meals{display:grid;gap:.8rem;margin:1rem 0}
-.dp-meals{grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))}
+.dp-meals{grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr))}
 .dp-card,.dp-suggestions li{border:1px solid rgba(122,142,145,.45);border-radius:12px;padding:.9rem;min-width:0;overflow-wrap:anywhere}
 .dp-heading{justify-content:space-between}.dp-heading h4,.dp-top h3,.dp-balance h4{margin:.25rem 0 .6rem}
 .dp-row{padding:.6rem 0;border-top:1px solid rgba(122,142,145,.35)}
@@ -1236,20 +1242,29 @@ body[data-personal="true"]:not([data-meal-planner="pro"]) #dpSettingsLink { disp
 /* Meal identity is visible through titles, spacing and structure, not hue alone. */
 .dp-meals { gap:1rem; align-items:start; }
 .dp-meals [data-dp-card] {
-  --meal-line:var(--accent); --meal-bg:var(--accent-soft); --meal-label:var(--accent-dark);
-  background:var(--surface); border-color:var(--frame); border-radius:15px; padding:.7rem;
+  --hue:265; --meal-line:hsl(var(--hue) 75% 60%);
+  --meal-label:hsl(var(--hue) 90% var(--meal-text));
+  background:hsl(var(--hue) 30% var(--meal-base)); border-color:hsl(var(--hue) 46% var(--meal-edge));
+  border-radius:15px; padding:.7rem;
 }
-.dp-meals [data-dp-card="b"] { --meal-line:var(--kitchen); --meal-bg:var(--kitchen-soft); --meal-label:var(--kitchen-dark); }
-.dp-meals [data-dp-card="l"] { --meal-line:var(--produce); --meal-bg:var(--produce-soft); --meal-label:var(--produce-dark); }
-.dp-meals [data-dp-card="d"] { --meal-line:var(--clinic); --meal-bg:var(--clinic-soft); --meal-label:var(--clinic-dark); }
-.dp-meals [data-dp-card^="s"] { --meal-line:var(--berry); --meal-bg:var(--berry-soft); --meal-label:var(--berry-dark); }
+.dp-meals [data-dp-card="b"] { --hue:37; }
+.dp-meals [data-dp-card="l"] { --hue:151; }
+.dp-meals [data-dp-card="d"] { --hue:216; }
+.dp-meals [data-dp-card="sw"] { --hue:337; }
 .dp-meal-title {
-  display:flex; align-items:center; justify-content:space-between; gap:.4rem .65rem; flex-wrap:wrap;
-  padding:.55rem .7rem; border-inline-start:4px solid var(--meal-line);
-  border-radius:9px; background:var(--meal-bg); color:var(--meal-label);
+  display:flex; align-items:center; justify-content:space-between; gap:.3rem; flex-wrap:wrap;
+  padding:.45rem .65rem; border-radius:9px; background:hsl(var(--hue) 66% var(--meal-band)); color:var(--meal-label);
 }
-.dp-meal-title h4 { margin:0; font-size:1.05rem; line-height:1.25; }
-.dp-meal-kcal { font-size:.81rem; font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.dp-meal-title h4 { display:flex; align-items:center; gap:.4rem; margin:0; font-size:1.05rem; line-height:1.25; color:inherit; }
+.dp-meal-kcal { font-size:.81rem; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap;
+  padding:.16rem .5rem; background:hsl(var(--hue) 50% var(--meal-base)); border-radius:20px; }
+.dp-meals .dp-meal-items .dp-row:nth-child(n),.dp-meals .dp-meal-actions .dp-swap-trigger {
+  background:hsl(var(--hue) 23% var(--meal-base)); border-color:hsl(var(--hue) 24% var(--meal-edge));
+}
+.dp-meals .dp-meal-actions .btn[data-dp=done][aria-pressed=false] {
+  color:var(--meal-label); background:hsl(var(--hue) 47% var(--meal-band));
+}
+@media(max-width:355px){.dp-meal-title h4 svg {display:none}}
 .dp-meal-items { margin:.15rem 0; }
 .dp-meal-items .dp-row { padding:0; border-color:var(--hairline); }
 .dp-meal-items .dp-row:first-child { border-top:0; }
@@ -1462,12 +1477,24 @@ body.dp-sheet-open #dishPlanner { z-index:80; }
 .fr-body [data-tone=coral] {--hue:10}
 .fr-body [data-tone=rose] {--hue:339}
 .fr-body [data-tone=plum] {--hue:267}
+.fr-body [data-tone=lime] {--hue:80}
+.fr-body [data-tone=amber] {--hue:19}
+.fr-body [data-tone=pink] {--hue:306}
+.fr-body [data-tone=aqua] {--hue:183}
+.fr-body [data-tone=indigo] {--hue:235}
 .fr-body [data-tone] {
-  background:var(--field);color:var(--ink);border:1px solid var(--frame);
-  background:light-dark(hsl(var(--hue) 88% 95%),hsl(var(--hue) 32% 20%));
-  border-color:light-dark(hsl(var(--hue) 67% 86%),hsl(var(--hue) 34% 34%));
-  color:light-dark(hsl(var(--hue) 54% 23%),hsl(var(--hue) 95% 88%));
+  background:hsl(var(--hue) 70% var(--tile-bg));
+  border:1px solid hsl(var(--hue) 52% var(--tile-edge));
+  color:hsl(var(--hue) 85% var(--tile-text));
 }
+.fr-panel,#wizardStock {background:var(--cold-base);border-color:var(--cold-edge)}
+.fr-panel summary,#wizardStock summary,.fr-period button {color:var(--cold-ink)}
+.fr-edit {background:var(--clinic-soft);color:var(--cold-ink);padding:.35rem .52rem;border-radius:9px;text-decoration:none}
+.fr-run .btn[data-dp=build],.fr-period button[aria-pressed=true] {
+  background:var(--cold-action);color:var(--cold-text);border-color:var(--cold-action);
+}
+.fr-period button:not([aria-pressed=true]) {color:var(--clinic-dark)}
+.fr-panel .fr-help {color:var(--ink-2)}
 .fr-body .fr-search strong {color:var(--fr-ink);font-size:1.12rem}
 .fr-search>span {position:relative}
 .fr-search svg {position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--fr-blue);pointer-events:none}
@@ -1485,7 +1512,7 @@ body.dp-sheet-open #dishPlanner { z-index:80; }
 .fr-tabs button {padding:.5rem .38rem;min-height:60px;font-size:.91rem;font-weight:680;gap:.28rem}
 .fr-tabs button span {flex:1;min-width:0;overflow-wrap:anywhere}
 .fr-tabs i {opacity:.7}
-.fr-tabs svg {flex:none;width:30px;height:30px}
+.fr-tabs svg {flex:none;width:34px;height:34px}
 .fr-tabs small {font-size:.75rem;min-width:1.2rem;height:1.2rem}
 .fr-title {display:flex;gap:.65rem;align-items:center;padding:.8rem;border-radius:14px;outline:none}
 .fr-title h4 {font-size:1.1rem;margin:0 0 .15rem;line-height:1.3;color:inherit}
@@ -1493,7 +1520,7 @@ body.dp-sheet-open #dishPlanner { z-index:80; }
 .fr-title p {font-size:.9rem;line-height:1.35;margin:0;color:inherit}
 .fr-tabs:not([hidden])+[data-stock-results] {margin-top:1rem}
 .dp-home-choices {display:grid;gap:.36rem;margin-top:.5rem}
-.fr-choice {display:flex;align-items:center;gap:2px;border-radius:13px;min-height:54px;background:var(--fr-row);background:light-dark(#f6f8fc,#202d3e);border:1px solid var(--fr-line);border-color:light-dark(#d8e1f0,#3b4a5e);min-width:0}
+.fr-choice {display:flex;align-items:center;gap:2px;border-radius:13px;min-height:54px;background:var(--cold-base);border:1px solid var(--cold-edge);min-width:0}
 .dp-home-chip {padding:.5rem .65rem;gap:.7rem;flex:1;align-self:stretch;min-width:0;overflow-wrap:anywhere;font-weight:550;font-size:1rem}
 .fr-check {display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:50%;background:var(--fr-tint);border:1px solid var(--fr-blue);color:var(--fr-blue)}
 .fr-choice:has([aria-pressed=true]) {background:var(--fr-picked);border-color:var(--fr-yes)}
