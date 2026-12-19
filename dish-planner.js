@@ -716,11 +716,11 @@ const dishPlanner = (() => {
   }
   // Plain combinations use the same ingredient IDs, units and diet checks as shopping.
   // This also lets someone cook a simple plate without all the extras of a named recipe.
-  function stockPlates(mid,budget,t){
+  function stockPlates(mid,budget,t,reserved){
     if(!planningStock().length)return [];
     const pool=ids=>ids.filter(id=>{
       const p=get(id);
-      return p&&pantryHas(id)&&stockSelectable(p)&&fitsMeal(p,mid);
+      return p&&pantryHas(id)&&!shortage(id,1+(reserved?.get(id)||0))&&stockSelectable(p)&&fitsMeal(p,mid);
     });
     const plates=[];
     const add=entries=>{
@@ -761,7 +761,9 @@ const dishPlanner = (() => {
       const proteins=pool(cold?['p18','vp07','vp09','vp13','p15','p20']:
         ['p01','p02','p09','p03','p05','p11','vp07','vp09','vp13','vp08','p18','p15','p04','p07','p12','p14','p34','p23','p24']).slice(0,6);
       const sides=pool(cold?['c13','c25','c11']:['c01','c02','c11','c10','c05','c13','c25','c26','rice','buck','c03','c07','c08','c09','c29','c30','c35','c36','c37']).slice(0,6);
-      const oil=pool(['f02','f01'])[0];
+      const oils=pool(['f02','f01']).filter(id=>!shortage(id,5+(reserved?.get(id)||0)));
+      // A limited dressing may run out between lunch and dinner.
+      const oil=oils[0], dressings=oil&&Number.isFinite(capacity(oil))?[...oils,null]:[oil];
       // Build a full plate around a stocked side or dressing even without a stocked protein.
       if(pantryMode()==='prefer'&&!cold&&(oil||sides.length||veg.length)){
         const fallback=(list,ids)=>{
@@ -773,11 +775,13 @@ const dishPlanner = (() => {
         fallback(sides,['c01','c02','c11']);
         fallback(veg,['v01','v02','v08']);
       }
-      for(const a of proteins)for(const b of sides.length?sides:[null]){
-        if(!b&&!veg.length)continue;
-        for(const v of veg.length?veg:[null]){
+      const vegetables=veg.some(id=>!Number.isFinite(capacity(id)))?veg:[...veg,null];
+      const garnishes=sides.some(id=>!Number.isFinite(capacity(id)))?sides:[...sides,null];
+      for(const a of proteins)for(const b of garnishes){
+        for(const v of vegetables)for(const dressing of v?dressings:[null]){
+          if(!b&&!v)continue;
           const extras=v?[fixed(v,100)]:[];
-          if(oil&&v)extras.push(fixed(oil,5));
+          if(dressing)extras.push(fixed(dressing,5));
           const left=budget-extras.reduce((n,r)=>n+get(r.id).k*r.g/100,0);
           if(left<80)continue;
           const meat=portion(a,left*(b ? .44 : 1));
@@ -832,7 +836,7 @@ const dishPlanner = (() => {
           });
       });
       const unique=new Map();
-      for(const list of [...singles,...pairs,...stockPlates(m.id,budget,t)])unique.set(list.map(r=>r.id+':'+r.g).join('/'),list);
+      for(const list of [...singles,...pairs,...stockPlates(m.id,budget,t,reserved)])unique.set(list.map(r=>r.id+':'+r.g).join('/'),list);
       // The nutrition-first fallback also respects the breakfast rotation.
       const priorBreakfast=m.id==='b'&&di>=2&&weekMode()==='vary'?mealKey(draft().days[di-1],'b'):'';
       const streak=priorBreakfast&&mealKey(draft().days[di-2],'b')===priorBreakfast;
@@ -1440,7 +1444,7 @@ const dishPlanner = (() => {
         if(g)add([{id:p.i,g,lock:false}],name(p));
       }
     }
-    for(const entries of stockPlates(mid,goal,t)){
+    for(const entries of stockPlates(mid,goal,t,reserved)){
       if(entries.every(r=>valid(get(r.id))))add(entries,entries.slice(0,2).map(r=>name(get(r.id))).join(' + '));
     }
 

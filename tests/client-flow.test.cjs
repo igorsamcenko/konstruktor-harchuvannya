@@ -960,6 +960,17 @@ async function main(){
       },id);
       assert(used,'include compatible single pantry ingredient '+id);
     }
+    const limitedOil=await v82.evaluate(()=>{
+      Object.assign(state.dishDraft,{
+        pantry:'p01 p02 p09 p18 p20 d02 d05 r01 r02 c01 c02 c04 c11 c13 v01 v02 v08 f02 f04 vp07 vp08 vp09 vp13'.split(' '),
+        amounts:{p18:330,c01:250,p01:450,v01:200,f02:20},pantryMode:'only',period:7,
+        days:Array.from({length:7},()=>({}))
+      });
+      dishPlanner.initialize();dishPlanner.render();
+      return state.dishDraft.days.every(d=>d.b?.length&&d.l?.length&&d.d?.length);
+    });
+    assert(limitedOil,'running out of oil must not block meals that can be cooked without it');
+    assert.equal(await v82.locator('[data-dp-stock]:not(:checked)').count(),0);
     assert.deepEqual(errors,[]);
     console.log('v82: visible fridge, 3/7 days, shared stock, partial shopping, reload, preview, apply and undo passed');
 
