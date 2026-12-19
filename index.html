@@ -20,7 +20,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <title>Конструктор програми харчування</title>
-<link rel="stylesheet" href="./styles.css?v=81">
+<link rel="stylesheet" href="./styles.css?v=82">
 </head>
 <body data-screen="welcome">
 <header class="app">
@@ -616,10 +616,22 @@
     </div>
   </div>
 </dialog>
+<dialog id="stockQty" class="dp-dialog" aria-labelledby="stockQtyTitle">
+  <form>
+    <h3 id="stockQtyTitle"></h3>
+    <label>Кількість<input type="number" inputmode="numeric" name="amount" min="1" step="1"></label>
+    <p class="hint"></p>
+    <div class="dp-actions">
+      <button type="submit" class="btn primary">Зберегти</button>
+      <button type="button" class="btn" data-clear-qty>Вистачає на план</button>
+      <button type="button" class="btn" data-close-qty>Скасувати</button>
+    </div>
+  </form>
+</dialog>
 <div id="printView"></div>
 <script src="./food-data.js?v=67"></script>
-<script src="./dish-planner.js?v=81"></script>
-<script src="./app.js?v=81"></script>
+<script src="./dish-planner.js?v=82"></script>
+<script src="./app.js?v=82"></script>
 <script src="./i18n-ui.js?v=63"></script>
 <script src="./i18n-safety.js?v=55"></script>
 <script src="./i18n-foods-1.js?v=55"></script>

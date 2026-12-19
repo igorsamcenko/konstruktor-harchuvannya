@@ -879,6 +879,89 @@ async function main(){
     assert.deepEqual(errors,[]);
     console.log('v81: pantry search, diet, three planning modes, full week, swaps, saving and insufficient supplies passed');
 
+    const v82=await browser.newPage({viewport:{width:360,height:800}});
+    await v82.addInitScript(()=>{
+      window.confirm=()=>true;
+      Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.cart82=text;}}});
+    });
+    v82.on('pageerror',e=>errors.push(e));
+    await v82.goto(url);await v82.locator('#forMe').click();
+    for(let i=0;i<2;i++)await v82.locator('#wizardNext').click();
+    const wizard82=v82.locator('#wizardStock'), fridge=v82.locator('.fr-panel');
+    await wizard82.locator('summary').click();
+    await wizard82.locator('select').selectOption('only');
+    await wizard82.locator('[data-span="3"]').click();
+    for(const id of ['p01','p18','c01','v01','v02'])await wizard82.locator('[data-stock-id='+id+']').click();
+    const setEggs=async (panel,n)=>{
+      await panel.locator('[data-chip-qty=p18]').click();
+      await v82.locator('#stockQty input').fill(String(n));
+      await v82.locator('#stockQty [type=submit]').click();
+    };
+    await setEggs(wizard82,6);
+    await v82.locator('#wizardNext').click();
+    const snapshot82=()=>v82.evaluate(()=>JSON.stringify(state.dishDraft.days));
+    const eggs82=()=>v82.locator('[data-dp-stock=p18]').locator('../..').locator('b').innerText();
+    assert(await fridge.isVisible());
+    assert(await v82.evaluate(()=>document.querySelector('.fr-panel').getBoundingClientRect().top<
+      document.querySelector('[data-dp-card=b]').getBoundingClientRect().top));
+    assert(await v82.evaluate(()=>state.dishDraft.days.every((day,i)=>
+      !!Object.values(day).flat().length===((i+7-state.activeDay)%7<3))));
+    assert.equal(await v82.locator('[data-dp-stock]:not(:checked)').count(),0);
+    assert(parseInt(await eggs82())<=6);
+    await fridge.locator('[data-span="7"]').click();
+    await fridge.locator('[data-dp=build]').click();
+    assert.equal(await v82.locator('[data-dp-stock]:not(:checked)').count(),0);
+    const used82=parseInt(await eggs82());
+    assert(used82>1&&used82<=6,'all seven days share the same six eggs');
+    const strict82=await snapshot82();
+    await fridge.locator('summary').click();
+    await setEggs(fridge,1);
+    assert.equal(await snapshot82(),strict82,'editing quantities does not replace meals');
+    assert.match(await eggs82(),new RegExp('Докупити '+(used82-1)+' шт'));
+    await v82.locator('[data-dp-copy]').click();
+    assert.match(await v82.evaluate(()=>window.cart82),new RegExp('— '+(used82-1)+' шт'));
+    await v82.locator('#btnSaveBrowser').click();await v82.reload();
+    assert.deepEqual(await v82.evaluate(()=>[state.dishDraft.period,state.dishDraft.amounts.p18]),[7,55]);
+    assert(await fridge.locator('[role=status]').isVisible());
+    await fridge.locator('[data-span="3"]').click();
+    const before82=JSON.parse(await snapshot82());
+    assert.deepEqual(before82,await v82.evaluate(days=>dishPlanner.sanitize({days}).days,JSON.parse(strict82)));
+    await v82.locator('[data-dp=offer]').click();
+    await v82.locator('.fr-offer [data-dp=accept-offer]').waitFor();
+    assert.deepEqual(JSON.parse(await snapshot82()),before82,'preview leaves the original plan intact');
+    const expected82=await v82.locator('.fr-offer li').count();
+    await v82.locator('[data-dp=accept-offer]').click();
+    assert.equal(await v82.locator('[data-dp-stock]:not(:checked)').count(),expected82);
+    assert.equal(await v82.evaluate(()=>state.dishDraft.pantryMode),'prefer');
+    const active82=await v82.evaluate(()=>state.activeDay);
+    const after82=JSON.parse(await snapshot82());
+    for(let i=3;i<7;i++)assert.deepEqual(after82[(active82+i)%7],before82[(active82+i)%7]);
+    await v82.locator('[data-dp=undo]').click();
+    assert.equal(await v82.evaluate(()=>state.dishDraft.pantryMode),'only');
+    assert.deepEqual(JSON.parse(await snapshot82()),before82);
+    assert(await v82.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(errors,[]);
+    await v82.evaluate(()=>{
+      const d=state.dishDraft;
+      d.pantry=['p18','f02','d05','f13','c13','v02'];
+      d.amounts={p18:330};d.period=1;
+      d.days=Array.from({length:7},()=>({}));
+      d.days[0].b=[{id:'dp-omelet-cheese',g:270}];
+      d.days[1].b=[{id:'dp-toast',g:255}];
+      d.days[2].b=[{id:'p18',g:110}];
+      dishPlanner.render();
+    });
+    assert.match(await eggs82(),/7 шт[.][\s\S]*Докупити 1 шт/,'recipe yield and plain eggs share one inventory');
+    for(const id of ['c02','c10','f01','f04']){
+      const used=await v82.evaluate(id=>{
+        Object.assign(state.dishDraft,{pantry:[id],pantryMode:'prefer',amounts:{},days:Array.from({length:7},()=>({}))});
+        dishPlanner.initialize();dishPlanner.render();
+        return document.querySelector('[data-dp-stock='+id+']')?.checked;
+      },id);
+      assert(used,'include compatible single pantry ingredient '+id);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('v82: visible fridge, 3/7 days, shared stock, partial shopping, reload, preview, apply and undo passed');
 
   } finally {
     await browser.close();

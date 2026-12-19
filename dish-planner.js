@@ -4,7 +4,7 @@ const dishPlanner = (() => {
   const copy=value=>JSON.parse(JSON.stringify(value));
   const cleanId=x=>typeof x==='string'&&/^[\w-]{1,48}$/.test(x);
   const isGram=(n,max=1500)=>Number.isInteger(n)&&n>=1&&n<=max;
-  const blank=()=>({mode:'dishes', simpleShopping:true, pantryMode:'prefer', pantry:[], recent:[], favorites:[], avoid:[], skipped:[], eaten:{}, extras:[], logWeek:null, issued:false, basis:null, days:Array.from({length:7},()=>({})), recipes:[]});
+  const blank=()=>({mode:'dishes', simpleShopping:true, pantryMode:'prefer', amounts:{}, period:1, pantry:[], recent:[], favorites:[], avoid:[], skipped:[], eaten:{}, extras:[], logWeek:null, issued:false, basis:null, days:Array.from({length:7},()=>({})), recipes:[]});
   const keys=['k','p','f','cb','fb'];
   const zero=()=>Object.fromEntries(keys.map(k=>[k,0]));
   const sum=(a,b,s=1)=>Object.fromEntries(keys.map(k=>[k,a[k]+b[k]*s]));
@@ -93,9 +93,15 @@ const dishPlanner = (() => {
     if(!raw||typeof raw!=='object')return out;
     if(['auto','dishes','pro'].includes(raw.mode))out.mode=raw.mode;
     out.simpleShopping=raw.simpleShopping!==false;
+    out.stockChanged=raw.stockChanged===true;
     if(Object.hasOwn(pantryModes,raw.pantryMode))out.pantryMode=raw.pantryMode;
     if(Array.isArray(raw.pantry))out.pantry=[...new Set(raw.pantry.filter(cleanId))].slice(0,1000);
     out.issued=raw.issued===true;
+    if([1,3,7].includes(raw.period))out.period=raw.period;
+    for(const id of out.pantry){
+      const g=raw.amounts?.[id];
+      if(Number.isSafeInteger(g)&&g>0&&g<=1000000)out.amounts[id]=g;
+    }
     if(Number.isFinite(raw.basis?.kcal)&&raw.basis.kcal>=500&&raw.basis.kcal<=10000&&Number.isFinite(raw.basis?.prot)&&raw.basis.prot>0&&raw.basis.prot<=600)
       out.basis={kcal:Math.round(raw.basis.kcal),prot:Math.round(raw.basis.prot),
         ...(Number.isFinite(raw.basis.sw)&&raw.basis.sw>=0&&raw.basis.sw<=0.5?{sw:Math.round(raw.basis.sw*100)/100}:{})};
@@ -166,6 +172,8 @@ const dishPlanner = (() => {
     if(!canEdit()||planBlock()||Object.values(draft().days[state.activeDay]).some(list=>list.length))return;
     const t=calcTargets();
     if(draft().days.every(d=>!idsOf(d).length))draft().basis=basisOf(t);
+    draft().stockChanged=false;
+    if(draft().period>1&&draft().days.every(d=>!idsOf(d).length)){buildDays(scope(),false,t);return;}
     const goal=planTargets({},state.activeDay,t);
     draft().days[state.activeDay]=tuneServings(autoFill({},state.activeDay,goal).day,{},state.activeDay,goal);
   }
@@ -508,7 +516,7 @@ const dishPlanner = (() => {
         const row={id,g,lock:false}, x=item(row);
         if(x&&!duplicates(meaningfulKeys(row,x),already))entries.push(row);
       }
-      if(!entries.length||list.length+entries.length>14||countMass(entries)>(type==='s'?360:500)||!plateFits(m.id,[...list,...entries],t))continue;
+      if(!entries.length||!enoughStock(di,day,entries)||list.length+entries.length>14||countMass(entries)>(type==='s'?360:500)||!plateFits(m.id,[...list,...entries],t))continue;
       const gain=entries.reduce((a,r)=>sum(a,item(r).tot),zero());
       if(gain.k<45||gain.k>room||before.k+gain.k<Math.min(budget*.62,before.k+room*.55))continue;
       const sig=entries.map(r=>r.id).sort().join(',');
@@ -544,8 +552,8 @@ const dishPlanner = (() => {
     // If no purchases are needed for a balanced day, prefer that plan.
     if(pantryMode()==='prefer'&&planningStock().length){
       const home=fillVariants(day,di,t,draft().simpleShopping,null,true);
-      const ready=home.find(x=>!x.stopped&&Math.abs(x.tot.k/t.kcal-1)<=.06&&
-        x.tot.p>=.90*t.prot&&x.tot.f>=.95*t.fatMin&&x.tot.fb>=.8*t.fib&&score(x.tot,t)<.1);
+      const ready=home.find(x=>!x.stopped&&Math.abs(x.tot.k/t.kcal-1)<=.08&&
+        x.tot.p>=.90*t.prot&&x.tot.f>=.95*t.fatMin&&score(x.tot,t)<.13);
       if(ready){
         if(alternatives)alternatives.push(...home);
         return ready;
@@ -610,7 +618,8 @@ const dishPlanner = (() => {
       .014*recipeCount+.055*excess+.009*use)+(same ? .018 : 0);
   }
   function canReuse(list,di,day){
-    if(!stockedRows(list))return false;
+    if(!enoughStock(di,day,list))return false;
+    if(pantryMode()==='prefer'&&measured()&&missingFor(list,weeklyCart(di,day)).some(pantryHas))return false;
     let checked=day;
     const added=[];
     // Use a temporary slot for counts only; the actual day is not changed.
@@ -639,6 +648,7 @@ const dishPlanner = (() => {
           if(g===r.g||g>hi||g<100)continue;
           const next=list.slice();next[i]={...r,g};
           if(!plateFits(mid,next,t))continue;
+          if(g>r.g&&measured()&&planningStock().length&&!enoughStock(di,day,[{...r,g:g-r.g}],true))continue;
           const after=sum(sum(current,before,-1),item(next[i]).tot);
           const rank=tot=>score(tot,t)+6*((t.kcal-tot.k)/t.kcal)**2;
           if(rank(after)<rank(best?.tot||current))best={mid,next,tot:after};
@@ -752,6 +762,17 @@ const dishPlanner = (() => {
         ['p01','p02','p09','p03','p05','p11','vp07','vp09','vp13','vp08','p18','p15','p04','p07','p12','p14','p34','p23','p24']).slice(0,6);
       const sides=pool(cold?['c13','c25','c11']:['c01','c02','c11','c10','c05','c13','c25','c26','rice','buck','c03','c07','c08','c09','c29','c30','c35','c36','c37']).slice(0,6);
       const oil=pool(['f02','f01'])[0];
+      // Build a full plate around a stocked side or dressing even without a stocked protein.
+      if(pantryMode()==='prefer'&&!cold&&(oil||sides.length||veg.length)){
+        const fallback=(list,ids)=>{
+          if(list.length)return;
+          const id=ids.find(id=>stockSelectable(get(id))&&fitsMeal(get(id),mid));
+          if(id)list.push(id);
+        };
+        fallback(proteins,['p01','vp13','vp07','p09']);
+        fallback(sides,['c01','c02','c11']);
+        fallback(veg,['v01','v02','v08']);
+      }
       for(const a of proteins)for(const b of sides.length?sides:[null]){
         if(!b&&!veg.length)continue;
         for(const v of veg.length?veg:[null]){
@@ -782,6 +803,9 @@ const dishPlanner = (() => {
     draft().days.forEach((d,i)=>{if(i!==di)idsOf(d).reduce(countCaps,weeklyCounts);});
     const existingCart=new Set(simplify?[...weeklyCart(di,day).keys(),...planningStock()]:[]);
     const marked=new Set(planningStock());
+    const tracked=marked.size&&measured();
+    const reserved=tracked?weeklyCart(di,{}):null;
+    const usePantry=marked.size&&!onlyHome()&&!fromStock;
     let beam=[{day:copy(day),tot:initial,s:0,w:0,added:new Set(),outside:new Set()}], fraction=0;
     let stopped=false;
     const remaining=Math.max(0,t.kcal-initial.k), remainderShare=missing.reduce((n,m)=>n+m.share,0);
@@ -822,7 +846,8 @@ const dishPlanner = (() => {
         const repeatBreakfast=streak&&mealKey({b:list},'b')===priorBreakfast;
         const taste=(repeatBreakfast&&!week ? .27 : 0)+plateCost(kept.length?[...kept,...list]:list)+list.reduce((s,r)=>s+preference(get(r.id)),0)+
           (state.settings.foodVolume==='compact'?.045*countMass(list)/mealLimit(m.id,t):0);
-        return [{list,taste,caps:list.flatMap(r=>cappedFoods(get(r.id))), families:families.flat(),tot:items.reduce((a,x)=>sum(a,x.tot),zero()),
+        const parts=marked.size?requirements(list):null;
+        return [{list,taste,parts,caps:list.flatMap(r=>cappedFoods(get(r.id))), families:families.flat(),tot:items.reduce((a,x)=>sum(a,x.tot),zero()),
           newKeys:simplify?list.flatMap((r,i)=>cartParts(r,items[i]).map(([id])=>id)).filter(id=>!existingCart.has(id)):[],
            outside:marked.size?list.flatMap((r,i)=>cartParts(r,items[i]).map(([id])=>id)).filter(id=>!marked.has(id)):[]}];
       });
@@ -830,7 +855,17 @@ const dishPlanner = (() => {
         candidate.w=weeklyCost(week,di,m.id,candidate.list,candidate.families);
       for(const node of beam){node.existing=idsOf(node.day);const dailyKeys=usedKeys(node.existing);
       const counts=node.existing.reduce(countCaps,new Map(weeklyCounts));
-      for(const {list,tot,newKeys,outside,families,taste,caps,w:weekly=0} of candidates){
+      const used=tracked?requirements(node.existing):null;
+      for(const {list,tot,newKeys,outside,families,taste,parts,caps,w:weekly=0} of candidates){
+        let short=outside, hits=0;
+        if(parts){
+          for(const [id,g] of parts){
+            if(!marked.has(id))continue;
+            if(tracked&&shortage(id,g+(reserved.get(id)||0)+(used.get(id)||0)))short=[...short,id];
+            else hits++;
+          }
+          if(short.length&&(onlyHome()||fromStock))continue;
+        }
         if(caps.some(q=>counts.get(q.i)>=q.maxPerWeek))continue;
         const after=sum(node.tot,tot);
         if(after.k>t.kcal*1.06)continue;
@@ -841,9 +876,10 @@ const dishPlanner = (() => {
           0.028*duplicates(families,dailyKeys)+(families.includes('cheese')&&dailyKeys.has('cheese') ? .10 : 0);
         const added=newKeys.length?new Set([...node.added,...newKeys]):node.added;
         // Small, bounded preference. A substantially better-balanced menu still wins.
-        const w=node.w+weekly+taste;
-        const notHome=outside.length?new Set([...node.outside,...outside]):node.outside;
-        next.push({day:{...node.day,[m.id]:kept.length?[...kept,...list]:list},tot:after,added,outside:notHome,w,
+        const bonus=marked.size===1&&!node.usedStock ? .15 : .038;
+        const w=node.w+weekly+taste-(usePantry?Math.min(2,hits)*bonus:0);
+        const notHome=short.length?new Set([...node.outside,...short]):node.outside;
+        next.push({day:{...node.day,[m.id]:kept.length?[...kept,...list]:list},tot:after,added,outside:notHome,w,usedStock:node.usedStock||hits>0,
           s:fit+w+Math.min(10,added.size)*.004+Math.min(14,notHome.size)*.035});
       }
       }
@@ -870,8 +906,8 @@ const dishPlanner = (() => {
       for(const [id,g] of added)delta.set(id,(delta.get(id)||0)+g);
       const output={added:[],removed:[],more:false};
       for(const [id,g] of delta){
-        if(pantryHas(id))continue;
-        const was=baseCart.get(id)||0, will=was+g;
+        const planned=baseCart.get(id)||0;
+        const was=shortage(id,planned),will=shortage(id,planned+g);
         if(!was&&will>0.0001)output.added.push(id);
         if(was&&will<=0.0001)output.removed.push(id);
         if(was&&g>0.05)output.more=true;
@@ -883,7 +919,7 @@ const dishPlanner = (() => {
       const meal=rows(day,mid), original=n>=0?item(meal[n]):null;
       if(n>=0&&(!original||meal[n].lock))return;
       const list=n<0?[...meal,...entries]:[...meal.slice(0,n),...entries,...meal.slice(n+1)];
-      if(!stockedRows(entries)||list.length>14||!plateFits(mid,list,t)||entries.some(r=>avoided(r.id)||!inBudget(get(r.id))))return;
+      if(!enoughStock(di,n<0?day:{...day,[mid]:meal.filter((_,i)=>i!==n)},entries)||list.length>14||!plateFits(mid,list,t)||entries.some(r=>avoided(r.id)||!inBudget(get(r.id))))return;
       const options=entries.map(item);
       if(options.some(x=>!x))return;
       const delta=options.reduce((a,x)=>sum(a,x.tot),zero());
@@ -967,7 +1003,7 @@ const dishPlanner = (() => {
     return result;
   }
   let pending=[], undo=null, notice='', muted='', search='', current=null, editor=[], pantryOpen=false, menuOptionsOpen=false;
-  const proposalSignature=(di,day,t)=>JSON.stringify([di,day,draft().avoid,draft().favorites,state.settings.quick,state.settings.cold,state.settings.budget,state.settings.foodVolume,t.kcal,t.prot,t.fat,t.carb,draft().simpleShopping,pantryMode(),draft().pantry]);
+  const proposalSignature=(di,day,t)=>JSON.stringify([di,day,draft().avoid,draft().favorites,state.settings.quick,state.settings.cold,state.settings.budget,state.settings.foodVolume,t.kcal,t.prot,t.fat,t.carb,draft().simpleShopping,pantryMode(),draft().pantry,draft().amounts]);
   const titles={auto:['Автоматичний','Automatic'],dishes:['Конструктор страв','Dish planner'],pro:['Професійний','Professional']};
   function nutrientHtml(tot,t){
     const g=target(t);
@@ -1111,6 +1147,49 @@ const dishPlanner = (() => {
     return [...weeklyCart()].map(([id,g])=>[ingredient(id)||get(id),g]).filter(([p])=>p)
       .sort(([a],[b])=>name(a).localeCompare(name(b)));
   }
+  // Exact ingredient weights, before rounding for display. Unknown amount means "enough".
+  const capacity=id=>!pantryHas(id)?0:draft().amounts?.[id]??Infinity;
+  const shortage=(id,grams)=>grams>capacity(id)+1e-6?grams-capacity(id):0;
+  const measured=()=>Object.keys(draft().amounts||{}).length>0;
+  function requirements(list){
+    const totals=new Map();
+    for(const r of list)for(const [id,g] of cartParts(r,item(r)))totals.set(id,(totals.get(id)||0)+g);
+    return totals;
+  }
+  function missingFor(list,used){
+    const missing=[];
+    for(const [id,g] of requirements(list)){
+      if(shortage(id,g+(used.get(id)||0)))missing.push(id);
+    }
+    return missing;
+  }
+  function enoughStock(di,day,extra,force=false){
+    if(!force&&!onlyHome())return true;
+    if(!measured())return extra.every(r=>!!get(r.id)&&(r.parts?Object.keys(r.parts):partsOf(get(r.id))).every(pantryHas));
+    return !missingFor(extra,weeklyCart(di,day)).length;
+  }
+  function purchases(list=shopping()){
+    return list.flatMap(([p,g])=>{
+      const need=shortage(p.i,g);
+      return need?[[p,need]]:[];
+    });
+  }
+  const pieceWeight=id=>({p18:55,v01:100,v02:120,r01:150,r02:120})[id]||0;
+  const quantityUnit=id=>pieceWeight(id)?tr('шт.','pcs'):unit(ingredient(id));
+  function quantityText(id){
+    const g=capacity(id);
+    return Number.isFinite(g)?fmtN(g/(pieceWeight(id)||1))+' '+quantityUnit(id):tr('Вистачає','Enough');
+  }
+  // Compare a new plan with the original so a saved manual excess never grows.
+  function exceedsInventory(days,original){
+    const prior=requirements(original.flatMap(idsOf));
+    for(const [id,g] of requirements(days.flatMap(idsOf))){
+      if(shortage(id,g)&&g>(prior.get(id)||0)+1e-6)return true;
+    }
+    return false;
+  }
+
+
   const cartText=n=>n===0?tr('0 нових позицій','0 new shopping items'):
     '+'+n+tr(' до списку покупок',' new shopping '+(n===1?'item':'items'));
   function cartBadge(change){
@@ -1184,7 +1263,12 @@ const dishPlanner = (() => {
         if(n.k<18||!within(sum(before,n)))continue;
         const row={id,g,lock:false};
         const slots=mids.filter(m=>fitsMeal(p,m.id)&&canAdd(m.id,rows(day,m.id),row,t));
-        if(slots.length)picks.push({row,p,n,slots,needs:need[0]||null});
+        if(!slots.length)continue;
+        const extra=cartParts(row,sample);
+        const missing=extra.filter(([k,g])=>shortage(k,(planned.get(k)||0)+g));
+        if(onlyHome()&&missing.length)continue;
+        const fresh=missing.filter(([k])=>!shortage(k,planned.get(k)||0));
+        if(fresh.length<=1)picks.push({row,p,n,slots,needs:fresh[0]?.[0]||null});
       }
     }
     if(!picks.length)return empty;
@@ -1221,6 +1305,11 @@ const dishPlanner = (() => {
       if(!beam.length)break;
     }
     function place(x){
+      const extra=requirements(x.list.map(a=>a.row));
+      for(const [id,g] of extra){
+        const used=planned.get(id)||0;
+        if(shortage(id,used+g)&&(onlyHome()||(!shortage(id,used)&&id!==x.newKey)))return null;
+      }
       const plannedAdds=[];
       for(const a of x.list.slice().sort((a,b)=>a.slots.length-b.slots.length||b.n.k-a.n.k)){
         if(cappedFoods(a.p).length&&!limitAllows(a.p,di,{...day,sw:[...rows(day,'sw'),...plannedAdds.map(e=>e.row)]}))return null;
@@ -1245,7 +1334,7 @@ const dishPlanner = (() => {
       if(!x)return null;
       const plannedAdds=x.entries;
       return {entries:plannedAdds,after:x.tot,added:x.newKey?[x.newKey]:[],removed:[],
-        more:x.list.some(a=>cartParts(a.row,item(a.row)).some(([k])=>planned.has(k)&&!pantryHas(k))),
+        more:x.list.some(a=>cartParts(a.row,item(a.row)).some(([k])=>shortage(k,planned.get(k)||0))),
          extra:[...plannedAdds.reduce((m,e)=>{for(const [k,g] of cartParts(e.row,item(e.row)))m.set(k,(m.get(k)||0)+g);return m;},new Map())]};
     });
   }
@@ -1253,7 +1342,7 @@ const dishPlanner = (() => {
   function topUpKey(di,day,t){
     // Any changed draft/target, restriction or weekly shopping context invalidates the preview.
     return JSON.stringify([proposalSignature(di,day,t),t.fib,t.fatMin,calcTargets().calcW,state.profile.diet,
-      state.settings.strict,state.settings.powder,[...activeExcludedSet()].sort(),mealIds(),[...weeklyCart(di,day).keys()].sort()]);
+      state.settings.strict,state.settings.powder,[...activeExcludedSet()].sort(),mealIds(),[...weeklyCart(di,day)].sort()]);
   }
   function topUpHtml(di,day,t,tot){
     if(!tot.k||!readyToBalance(day,t))return '';
@@ -1299,7 +1388,8 @@ const dishPlanner = (() => {
     const old=Math.max(0,prev.k-rest.k);
     const goal=Math.max(65,Math.min(fullMeal*1.17-kept, t.kcal-rest.k>0?t.kcal-rest.k:old));
     if(kept>=fullMeal*.94||fixed.length>=14)return [];
-    const inStock=new Set(draft().pantry), useStock=onlyHome||planningStock().length>0;
+    const useStock=onlyHome||planningStock().length>0;
+    const reserved=weeklyCart(di,unchanged);
     const kind=mid==='b'?'b':mid.startsWith('s')?'s':mid==='l'&&state.settings.cold?'cold':'main';
     const groups=mealOptions[kind];
     const sig=arr=>arr.map(r=>r.id).sort().join('/');
@@ -1315,8 +1405,8 @@ const dishPlanner = (() => {
         after.p<prev.p-Math.max(10,t.prot*.075)&&after.p<t.prot*.93||
         after.f>Math.max(t.fat*1.16,prev.f+6)||
         after.cb>Math.max(t.carb*1.17,prev.cb+22))return;
-      const missing=[...new Set(entries.flatMap((r,i)=>cartParts(r,xs[i]).map(([id])=>id)))].filter(id=>!inStock.has(id));
-      if(onlyHome&&missing.length)return;
+      const missing=missingFor(entries,reserved);
+      if((onlyHome||pantryMode()==='only')&&missing.length)return;
       const k=sig(entries), fit=score(after,t)+.5*Math.abs(gain.k-goal)/Math.max(120,fullMeal);
       const level=dayStatus({...unchanged,[mid]:[...fixed,...entries]},di,full);
       const record={entries,after,missing,title,fit,level:level.level,issues:level.issues,
@@ -1406,70 +1496,150 @@ const dishPlanner = (() => {
   const stockAllows=(p,parts)=>!onlyHome()||!!p&&(parts?Object.keys(parts):partsOf(p)).every(pantryHas);
   const stockedRows=list=>!onlyHome()||list.every(r=>stockAllows(get(r.id),r.parts));
   const stockGroups=[
-    ['Білкові продукти','Protein',['p01','p18','p09','p20','d02','vp07','vp13','vp08']],
-    ['Гарніри та хліб','Grains and bread',['c01','c02','c04','c11','c13','c10']],
-    ['Овочі та фрукти','Vegetables and fruit',['v01','v02','v08','r01','r02']],
-    ['Інше','Other',['f02','f01','d05','f04']]
+    ['М’ясо та птиця','Meat & poultry',['p01','p02','p03','p05','p07','p34','p04']],
+    ['Риба','Fish',['p09','p11','p12','p15','p14','p23','p24','p42']],
+    ['Яйця та молочні','Eggs & dairy',['p18','d02','p20','d05','p21','d01','d03','f13','d08']],
+    ['Крупи та гарніри','Grains & sides',['c01','c02','c04','c10','c11','c05','c03','c08','c09','c07','rice','buck','potato']],
+    ['Бобові та тофу','Legumes & tofu',['vp07','vp08','vp09','vp13','vp11','vp14']],
+    ['Овочі','Vegetables',['v01','v02','v08','v03','v04','v05','v09','v12','v20']],
+    ['Фрукти','Fruit',['r01','r02','r03','r04','r05','r06','r33']],
+    ['Олії та горіхи','Oils & nuts',['f02','f01','f04','f05','f06','f09']],
+    ['Хліб','Bread',['c13','c25','c26','dpwhitebread','dpbaguette']],
+    ['Смаколики','Treats',['s01','s02','s06','s08','s18','s24']]
   ];
-  const stockSelectable=p=>p&&!p.recipe&&available(p)&&
-    !p.excludes?.some(tag=>state.settings.activePresets?.includes(tag));
-  const stockButton=p=>'<button type="button" class="dp-home-chip" data-stock-id="'+escape(p.i)+'" aria-pressed="'+pantryHas(p.i)+'">'+escape(name(p))+'</button>';
+  const stockSelectable=p=>p&&!p.recipe&&available(p)&&!p.excludes?.some(tag=>state.settings.activePresets?.includes(tag));
+  const selectedStock=()=>draft().pantry.map(ingredient).filter(stockSelectable);
   const modeField=()=>'<label class="f stock-mode">'+tr('Як підбирати страви?','How should meals be chosen?')+
     '<select data-stock-mode>'+Object.entries(pantryModes).map(([id,label])=>'<option value="'+id+'" '+(pantryMode()===id?'selected':'')+'>'+tr(...label)+'</option>').join('')+'</select></label>';
-  const modeHint=()=>onlyHome()?tr('Врахуємо кожен складник. Якщо продуктів бракує, частина меню може залишитися порожньою.','Every ingredient must be in stock. Some meals may stay empty.'):
-    pantryMode()==='any'?tr('Позначки вплинуть лише на список покупок.','Marks affect the shopping list only.'):
-    tr('Дамо перевагу наявним продуктам. Решта з’явиться в покупках.','Prefer stocked ingredients. Missing items appear in Shopping.');
+  const modeHint=()=>onlyHome()?tr('Використаємо тільки вибрані продукти в межах запасу. Якщо їх бракує, покажемо, що докупити.','Use only stocked quantities. If supplies run short, see what to buy.'):
+    pantryMode()==='any'?tr('Запаси вплинуть лише на список покупок.','Inventory affects the shopping list only.'):
+    tr('Спочатку шукаємо збалансоване меню без покупок. За потреби додамо інші продукти.','First look for a balanced plan without purchases, then add other ingredients if needed.');
+  const fridgeIcon='<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="2" width="14" height="19" rx="3"/><path d="M5 10h14M8.5 6v1.5m0 5.5v3M8 21v1m8-1v1"/></svg>';
+  const quantityButton=(p,chip=false)=>'<button class="fr-qty" type="button" data-'+(chip?'chip-':'')+'qty="'+escape(p.i)+'" aria-label="'+escape(tr('Кількість · ','Amount · ')+name(p))+'">'+(Number.isFinite(capacity(p.i))?quantityText(p.i):tr('Кількість','Amount'))+'</button>';
+  function editQuantity(button){
+    const id=button.dataset.qty||button.dataset.chipQty,p=ingredient(id),d=draft();
+    if(!p||!pantryHas(id))return;
+    const modal=byId('stockQty'), form=modal.querySelector('form'), input=form.elements.amount;
+    const piece=pieceWeight(id),factor=piece||1;
+    modal.querySelector('h3').textContent=name(p);
+    form.querySelector('[type=submit]').textContent=tr('Зберегти','Save');
+    form.querySelector('[data-clear-qty]').textContent=tr('Вистачає на план','Enough for the plan');
+    form.querySelector('[data-close-qty]').textContent=tr('Скасувати','Cancel');
+    modal.querySelector('label').firstChild.textContent=tr('Є вдома, ','In stock, ')+quantityUnit(id)+(p.raw||p.dry?' · '+basis(p).trim():'');
+    modal.querySelector('.hint').textContent=(piece?tr('Для розрахунку 1 шт. ≈ ','For planning, 1 item ≈ ')+piece+tr(' г. ',' g. '):'')+
+      tr('Без кількості вважаємо, що продукту вистачить на весь план.','No amount means there is enough for the whole plan.');
+    input.max=Math.floor(1000000/factor);
+    input.value=Number.isFinite(capacity(id))?capacity(id)/factor:'';
+    form.onsubmit=e=>{
+      e.preventDefault();
+      if(d!==draft()||!pantryHas(id)){modal.close();return;}
+      if(input.value==='')delete d.amounts[id];else d.amounts[id]=Number(input.value)*factor;
+      modal.close();stockChanged();
+      const root=button.closest('#wizardStock,#dishPlanner,#dpShopping');
+      const panel=button.closest('#wizardStock,.dp-home');
+      if(panel){
+        const attr=button.dataset.chipQty?'data-chip-qty':'data-qty';
+        panel.refreshStock('['+attr+'="'+id+'"]');
+      }else{
+        rerender();
+        root?.querySelector('[data-qty="'+id+'"]')?.focus({preventScroll:true});
+      }
+    };
+    form.querySelector('[data-clear-qty]').onclick=()=>{input.value='';form.requestSubmit();};
+    form.querySelector('[data-close-qty]').onclick=()=>modal.close();
+    modal.showModal();input.select();
+  }
+  function periodBtns(wizard=false){
+    const today=wizard?draft().days.every(d=>!idsOf(d).length)||state.activeDay===weekday():state.activeDay===weekday();
+    return '<div class="fr-period" role="group" aria-label="'+tr('Період меню','Plan period')+'">'+
+      [1,3,7].map(n=>'<button type="button" data-span="'+n+'" aria-pressed="'+(draft().period===n)+'">'+
+        (n===1?(today?tr('Сьогодні','Today'):tr('1 день','1 day')):n===3?tr('3 дні','3 days'):tr('7 днів','7 days'))+'</button>').join('')+'</div>';
+  }
+  function stockHeader(){
+    const count=selectedStock().length;
+    const sub=tr(...pantryModes[pantryMode()]);
+    const action=count?tr('Змінити','Edit'):tr('Додати','Add');
+    return '<summary>'+fridgeIcon+'<span><strong>'+tr('Мій холодильник','My fridge')+(count?' · '+count:'')+'</strong>'+
+      '<small data-stock-count>'+sub+'</small></span><span class="fr-edit">'+action+'</span></summary>';
+  }
+  function stockEditor(wiz){
+    const selected=selectedStock(), excluded=draft().pantry.length-selected.length;
+    return stockHeader()+'<div class="fr-body">'+modeField()+'<p class="hint" data-stock-hint>'+modeHint()+'</p>'+
+      (wiz?'<b>'+tr('Скласти меню на','Plan for')+'</b>'+periodBtns(true):'')+
+      '<label class="f">'+tr('Що є вдома?','What do you have?')+'<input type="search" autocomplete="off" placeholder="'+tr('Знайти продукт','Search ingredients')+'"></label>'+
+      '<div class="fr-tabs" role="group" aria-label="'+tr('Категорії','Categories')+'"></div><div data-stock-results></div>'+
+      '<p class="hint">'+tr('Позначте продукт. Якщо його мало, натисніть «Кількість». Без кількості запасу вистачає на план.','Select ingredients. Set amounts for limited supplies. Otherwise we assume enough for the plan.')+'</p>'+
+      (excluded?'<p class="hint">'+tr('Поза підбором через обмеження — ','Filtered out by restrictions — ')+excluded+'</p>':'')+
+      (selected.length?'<div class="fr-selected"><b>'+tr('Мої запаси','My supplies')+' · '+selected.length+'</b>'+selected.map(p=>'<div><span>'+escape(name(p))+'</span>'+quantityButton(p)+
+        '<button type="button" data-fr-remove="'+escape(p.i)+'" aria-label="'+escape(tr('Прибрати ','Remove ')+name(p))+'">×</button></div>').join('')+'</div>':'')+
+      '<button type="button" class="btn fr-close" data-fr-close>'+tr('Готово','Done')+'</button></div>';
+  }
+  function bindStock(root,wiz){
+    const input=root.querySelector('input[type=search]'), results=root.querySelector('[data-stock-results]'),tabs=root.querySelector('.fr-tabs');
+    let category=-1;
+    const groups=stockGroups.map(([uk,en,ids],i)=>({title:tr(uk,en),i,ps:ids.map(ingredient).filter(stockSelectable)})).filter(g=>g.ps.length);
+    const popular=[...new Set([...homeShort,'p20','d02','vp13','vp08','c10','r02','f04','f01','v02','v08'])].map(ingredient).filter(stockSelectable);
+    const catalogue=[...new Map([...Object.values(RECIPE_PANTRY),...PRODUCTS].map(p=>[p.i,p])).values()].filter(stockSelectable);
+    function filter(){
+      const q=foodSearchKey(input.value);
+      tabs.hidden=!!q;
+      tabs.innerHTML=[{title:tr('Часті','Common'),i:-1},...groups].map(g=>'<button type="button" data-cat-stock="'+g.i+'" aria-pressed="'+(category===g.i)+'">'+g.title+'</button>').join('');
+      const shown=q?catalogue.map(p=>({p,rank:foodSearchRank(p,q,name(p))})).filter(x=>x.rank>=0)
+        .sort((a,b)=>b.rank-a.rank||name(a.p).localeCompare(name(b.p))).map(x=>x.p).slice(0,35):groups.find(g=>g.i===category)?.ps||popular;
+      results.innerHTML=shown.length?'<div class="dp-home-choices">'+shown.map(p=>'<span class="fr-choice"><button type="button" class="dp-home-chip" '+
+        (wiz?'':'data-dp="home-stock" data-food="'+escape(p.i)+'" ')+'data-stock-id="'+escape(p.i)+'" aria-pressed="'+pantryHas(p.i)+'">'+escape(name(p))+'</button>'+
+         (pantryHas(p.i)?quantityButton(p,true):'')+'</span>').join('')+'</div>':
+        '<p class="hint">'+tr('Немає збігів за вашими умовами.','No matching ingredients.')+'</p>';
+    }
+    input.oninput=filter;
+    const restore=()=>{
+      const ui=editorView;
+      if(!ui||ui.wiz!==wiz)return;
+      category=ui.category;input.value=ui.query;
+    };
+    restore();filter();
+    const refresh=(selector,query=input.value)=>{
+      const top=root.getBoundingClientRect().top;
+      editorView={wiz,query,category};
+      try{if(wiz)wizardStock(true);else {stockOpen=true;rerender();}}finally{editorView=null;}
+      const panel=wiz?root:byId('dishPlanner').querySelector('.dp-home');
+      if(!panel)return;
+      (panel.querySelector(selector)||panel.querySelector('input'))?.focus({preventScroll:true});
+      if(top<0&&query)panel.querySelector('input')?.scrollIntoView({block:'center'});
+    };
+    root.refreshStock=refresh;
+    root.onchange=e=>{
+      if(!e.target.matches('[data-stock-mode]'))return;
+      e.stopPropagation();
+      draft().pantryMode=e.target.value;stockChanged();
+      byId('formAlert').textContent='';
+      refresh('select');
+    };
+    root.onclick=e=>{
+      const b=e.target.closest('button');if(!b)return;
+      e.stopPropagation();
+      const a=b.dataset;
+      if(a.frClose!==undefined){root.open=false;root.querySelector('summary').focus();return;}
+      if(a.catStock!==undefined){
+        category=Number(a.catStock);filter();
+        tabs.querySelector('[data-cat-stock="'+category+'"]').focus({preventScroll:true});return;
+      }
+      if(a.chipQty||a.qty){editQuantity(b);return;}
+      if(a.span){draft().period=Number(a.span);refresh('[data-span="'+a.span+'"]');return;}
+      const id=a.stockId||a.frRemove;
+      if(!id||!stockSelectable(ingredient(id)))return;
+      toggleStock(id,!pantryHas(id));
+      byId('formAlert').textContent='';
+      refresh(input.value?'input':'[data-stock-id="'+id+'"]','');
+    };
+  }
   function wizardStock(show){
     const root=byId('wizardStock');
     if(!root)return;
-    root.hidden=!show;
-    if(!show)return;
-    const open=root.open, query=root.querySelector('input')?.value||'';
-    const popular=new Set(stockGroups.flatMap(g=>g[2]));
-    const more=draft().pantry.filter(id=>!popular.has(id)).map(ingredient).filter(stockSelectable);
-    const count=draft().pantry.map(ingredient).filter(stockSelectable).length;
-    root.innerHTML='<summary>'+tr('Що є вдома','What I have at home')+' <span data-stock-count>'+(count?' · '+count:tr('· за бажанням','· optional'))+'</span></summary>'+
-      '<p class="hint">'+tr('Позначте продукти, яких вистачить на план. Кількість у грамах не відстежується.','Choose ingredients you have enough of for this plan. Amounts are not tracked.')+'</p>'+
-      modeField()+'<p class="hint" data-stock-hint>'+modeHint()+'</p>'+
-      '<label class="f">'+tr('Знайти продукт','Find an ingredient')+'<input type="search" autocomplete="off" placeholder="'+tr('Наприклад, курка','For example, chicken')+'"></label>'+
-      '<div data-stock-results></div><div data-stock-groups>'+
-      [...stockGroups,['Додано через пошук','Added by search',more.map(p=>p.i)]].map(([uk,en,ids])=>{
-        const ps=ids.map(ingredient).filter(stockSelectable);
-        return ps.length?'<div class="stock-group"><b>'+tr(uk,en)+'</b><div class="dp-home-choices">'+ps.map(stockButton).join('')+'</div></div>':'';
-      }).join('')+'</div>';
-    root.open=open;
-    const input=root.querySelector('input'), results=root.querySelector('[data-stock-results]');
-    function filter(){
-      const q=foodSearchKey(input.value.trim());
-      root.querySelector('[data-stock-groups]').hidden=!!q;
-      if(!q){results.innerHTML='';return;}
-      const options=[...new Map([...Object.values(RECIPE_PANTRY),...PRODUCTS].map(p=>[p.i,p])).values()]
-        .filter(stockSelectable).map(p=>({p,rank:foodSearchRank(p,q,name(p))})).filter(x=>x.rank>=0)
-        .sort((a,b)=>b.rank-a.rank||name(a.p).localeCompare(name(b.p)));
-      results.innerHTML=options.length?'<div class="dp-home-choices">'+options.slice(0,24).map(x=>stockButton(x.p)).join('')+'</div>':
-        '<p class="hint">'+tr('За вашими умовами нічого не знайдено.','No results match your restrictions.')+'</p>';
-    }
-    input.value=query;input.oninput=filter;filter();
-    root.onchange=e=>{
-      if(e.target.matches('[data-stock-mode]')){
-        draft().pantryMode=e.target.value;
-        root.querySelector('[data-stock-hint]').textContent=modeHint();
-        byId('formAlert').textContent='';
-      }
-    };
-    root.onclick=e=>{
-      const b=e.target.closest('[data-stock-id]');if(!b)return;
-      const id=b.dataset.stockId;
-      if(!stockSelectable(ingredient(id)))return;
-      toggleStock(id,!pantryHas(id));
-      byId('formAlert').textContent='';
-      const inSearch=!!input.value;
-      if(inSearch)input.value='';
-      wizardStock(true);
-      if(inSearch)root.querySelector('input').focus({preventScroll:true});
-      else (root.querySelector('[data-stock-id="'+id+'"]')||root.querySelector('input')).focus({preventScroll:true});
-    };
+    root.hidden=!show;if(!show)return;
+    root.innerHTML=stockEditor(true);bindStock(root,true);
   }
+
   function validateStock(){
     if(!onlyHome()||draft().pantry.map(ingredient).some(stockSelectable))return true;
     const root=byId('wizardStock');root.open=true;
@@ -1480,24 +1650,154 @@ const dishPlanner = (() => {
   function toggleStock(id,checked){
     const stock=new Set(draft().pantry);
     if(checked)stock.add(id);else stock.delete(id);
+    delete draft().amounts[id];
     draft().pantry=[...stock];
-    topUp=null;completion=null;
+    stockChanged();
+  }
+  let offer=null, editorView=null;
+  function stockChanged(){
+    offer=null;swap=null;topUp=null;completion=null;notice='';
+    draft().stockChanged=true;undo=null;
+  }
+  // The app stores a seven-slot Monday–Sunday template, not a rolling calendar.
+  function scope(n=draft().period){
+    return n===7?[0,1,2,3,4,5,6]:Array.from({length:n},(_,offset)=>(state.activeDay+offset)%7);
+  }
+  function rangeLabel(indices){
+    const days=tr(['Пн','Вт','Ср','Чт','Пт','Сб','Нд'],['Mon','Tue','Wed','Thu','Fri','Sat','Sun']);
+    return indices.length===7?tr('Пн – Нд','Mon – Sun'):indices.map(i=>days[i]).join(' · ');
+  }
+  function stockHtml(){
+    const d=draft(), chosen=scope();
+    const list=shopping(),short=purchases(list), count=list.length;
+    const status=d.stockChanged?tr('Запаси змінено. Оновіть потрібні дні.','Supplies changed. Refresh selected days.'):
+      d.pantry.length&&count?tr('У плані з запасів ','From pantry ')+(count-short.length)+' / '+count+
+        (short.length?tr(' · докупити ',' · buy ')+short.length:tr(' · без покупок',' · no shopping')):'';
+    return '<section class="fr-panel"><details class="dp-home" '+(stockOpen?'open':'')+'>'+stockEditor(false)+'</details>'+
+      '<div class="fr-run">'+periodBtns()+'<button class="btn primary" type="button" data-dp="build" aria-label="'+tr('Оновити раціон','Refresh plan')+'">'+tr('Оновити','Refresh')+'</button></div>'+
+      (chosen.length===3?'<div class="fr-help">'+tr('Дні в шаблоні тижня · ','Weekly slots · ')+rangeLabel(chosen)+'</div>':'')+
+      (status?'<div class="fr-help" role="status">'+escape(status)+'</div>':'')+'</section>';
+  }
+
+  function planKey(t){
+    return JSON.stringify([draft().days,draft().eaten,draft().pantry,draft().amounts,draft().pantryMode,draft().period,
+      draft().simpleShopping,draft().favorites,draft().avoid,draft().recipes,state.activeDay,state.settings,state.profile.diet,t.kcal,t.prot,t.fat,t.carb]);
+  }
+  function makeOffer(t){
+    const d=draft(), indices=scope(), original=d.days, previous=d.pantryMode, supplies=d.pantry;
+    const key=planKey(t);
+    try{
+      // Try a short shopping list before widening the search. Always price it against real supplies.
+      const trial=extras=>{
+        d.days=original;
+        d.pantryMode=extras?'only':'prefer';
+        if(extras)d.pantry=[...new Set([...supplies,...extras.filter(id=>stockSelectable(get(id))&&!avoided(id)&&inBudget(get(id)))])];
+        const {days}=buildDays(indices,true,t);
+        d.pantry=supplies;
+        const status=indices.map(i=>dayStatus(days[i],i,t).level);
+        return {key,days,indices,buy:purchases(),ready:status.filter(x=>x==='green').length,
+          incomplete:status.filter(x=>x==='red').length};
+      };
+      let best=trial(['d02','p20','c04','f04','r01','f02','c01','p01','v01','v02','p09','c02','vp13','vp07']);
+      if(best.ready<indices.length){
+        const other=trial(null);
+        if(other.incomplete<best.incomplete||other.incomplete===best.incomplete&&
+          (other.ready>best.ready||other.ready===best.ready&&other.buy.length<best.buy.length))best=other;
+      }
+      offer=best;
+    }finally{d.days=original;d.pantryMode=previous;d.pantry=supplies;}
+  }
+  function offerHtml(t){
+    if(!offer||offer.key!==planKey(t)){offer=null;return '';}
+    const {buy,indices,incomplete,ready}=offer;
+    return '<section class="fr-offer" role="region" aria-label="'+tr('Пропозиція','Suggestion')+'"><b>'+
+      tr('Варіант із покупками · ','Option with shopping · ')+rangeLabel(indices)+'</b>'+
+      '<p>'+tr('Збалансовані дні — ','Balanced days — ')+ready+' / '+indices.length+
+      (incomplete?tr('. Ще неповних — ','. Still incomplete — ')+incomplete:ready<indices.length?tr('. Інші дні варто перевірити.','. Review remaining days.'):'')+'</p>'+
+      (buy.length?'<b>'+tr('Докупити для всього плану','To buy for the entire plan')+'</b><ul>'+buy.map(([p,g])=>'<li>'+escape(name(p))+' · '+escape(buyPortion(p,g))+'</li>').join('')+'</ul>':'<p>'+tr('Докуповувати нічого не потрібно.','No purchases needed.')+'</p>')+
+      '<p class="hint">'+(incomplete?tr('Цей варіант неповний. Перегляньте запаси та обмеження.','This option is incomplete. Review your supplies and restrictions.'):
+        tr('Замінюємо страви у вибрані дні й вмикаємо «Спершу з наявного». З’їдене, зафіксовані порції, напої, смаколики та запаси збережемо.',
+          'Replaces meals on selected days and switches to “Use what I have first”. Eaten meals, fixed portions, drinks, treats and supplies stay.'))+'</p>'+
+      '<div class="dp-actions">'+(!incomplete?'<button type="button" class="btn primary" data-dp="accept-offer">'+tr('Застосувати меню','Apply menu')+'</button>':'')+
+      '<button type="button" class="btn" data-dp="close-offer">'+tr('Закрити','Close')+'</button></div></section>';
   }
   function stockWarning(day,incomplete){
     if(!onlyHome())return '';
-    const outside=idsOf(day).some(r=>item(r)&&!stockedRows([r]));
-    if(!incomplete&&!outside)return '';
-    return '<div class="notice dp-stock-warning">'+
-      (incomplete?tr('Лише з наявного. Для повного меню додайте продукти або виберіть «Спершу з наявного».','Stock only. Add more ingredients or select “Use what I have first” for more choices.'):'')+
-      (outside?' '+tr('У збережених позиціях є продукти поза запасами.','Saved items include ingredients outside your pantry.'):'')+
-      '<button type="button" class="btn" data-dp="edit-stock">'+tr('Змінити запаси','Edit pantry')+'</button></div>';
+    const buy=purchases(), indices=scope(), t=calcTargets();
+    const ready=indices.filter(i=>dayStatus(draft().days[i],i,t).level==='green').length;
+    if(!incomplete&&!buy.length&&ready===indices.length)return '';
+    return '<div class="notice dp-stock-warning">'+tr('Лише з наявного. Збалансовані дні — ','Stock only. Balanced days — ')+ready+' / '+indices.length+'. '+
+      (buy.length?tr('Для збережених страв не вистачає продуктів.','Some saved meals exceed your supplies.'):
+       tr('Перевірте запаси та обмеження або перегляньте варіант із покупками.','Review inventory and restrictions or preview an option with shopping.'))+
+      '<div class="dp-actions"><button type="button" class="btn" data-dp="edit-stock">'+tr('Змінити запаси','Edit pantry')+'</button>'+
+      '<button type="button" class="btn" data-dp="offer">'+tr('Що докупити?','What to buy?')+'</button></div></div>';
   }
 
-  function stockHtml(){
-    const p=homeShort.map(ingredient).filter(stockSelectable);
-    return '<details class="dp-more dp-home" '+(stockOpen?'open':'')+'><summary>'+tr('Що є вдома','What I have at home')+' · '+draft().pantry.length+'</summary>'+
-      modeField()+'<p class="hint">'+modeHint()+' '+tr('Зміни діють для наступного підбору. Повний перелік є в «Покупках».','Changes apply to the next selection. Find all ingredients in Shopping.')+'</p>'+
-      '<div class="dp-home-choices">'+p.map(q=>'<button type="button" class="dp-home-chip" data-dp="home-stock" data-food="'+q.i+'" aria-pressed="'+pantryHas(q.i)+'">'+escape(name(q))+'</button>').join('')+'</div></details>';
+  function buildDays(indices,replace,t){
+    const d=draft(), original=d.days;
+    d.days=original.map((day,i)=>!replace||!indices.includes(i)?copy(day):
+      Object.fromEntries(Object.entries(day).map(([mid,list])=>[mid,
+        isDone(i,mid)||mid==='sw'?copy(list):copy(list.filter(r=>r.lock||get(r.id)?.ml))])));
+    try{
+      const mode=weekMode(),anchors=[],seen=new Set();
+      const width=mode==='rot2'?2:mode==='rot3'?3:0;
+      const ready=d.days.map((day,i)=>({day,i})).filter(({day})=>mandatory().every(m=>rows(day,m.id).length)&&idsOf(day).every(r=>item(r)))
+        .sort((a,b)=>(b.i===state.activeDay)-(a.i===state.activeDay)||a.i-b.i);
+      for(const {day,i} of ready){
+        seen.add(dayKey(day));
+        if(width&&!anchors[i%width]&&indices.includes(i))anchors[i%width]=day;
+      }
+      let incomplete=0;
+      for(const idx of indices){
+        const planned=d.days[idx];
+        if(idsOf(planned).some(r=>!item(r))){incomplete++;continue;}
+        const goal=planTargets(planned,idx,t);
+        const result=indices.length===1?autoFill(planned,idx,goal):fillWeekDay(planned,idx,goal,mode,anchors,seen);
+        if(!result.stopped)result.day=tuneServings(result.day,planned,idx,goal);
+        for(let n=0;n<4&&!result.stopped&&mandatory().every(m=>rows(result.day,m.id).length||isDone(idx,m.id))&&total(result.day).k<0.94*goal.kcal;n++){
+          const [own,fresh]=topUpOptions(result.day,idx,goal,true), x=own||fresh;
+          if(!x)break;
+          result.day={...result.day};
+          for(const e of x.entries)result.day[e.mid]=[...rows(result.day,e.mid),e.row];
+        }
+        d.days[idx]=result.day;
+        if(!result.stopped&&mandatory().every(m=>rows(result.day,m.id).length)){
+          seen.add(dayKey(result.day));anchors[idx]=result.day;
+        }
+        if(result.stopped)incomplete++;
+      }
+      return {days:d.days,incomplete,distinct:seen.size};
+    }catch(err){d.days=original;throw err;}
+  }
+  function refreshPeriod(dp){
+    const d=draft(),t=calcTargets(),replan=dp!=='week';
+    const indices=dp==='build'||dp==='accept-offer'?scope():scope(7);
+    const accept=dp==='accept-offer';
+    if(accept&&(!offer||offer.key!==planKey(t)||offer.incomplete))return;
+    if(!accept&&onlyHome()&&!selectedStock().length){
+      notice=tr('Спочатку позначте продукти в холодильнику.','Mark ingredients in the fridge first.');
+      stockOpen=true;render();byId('dishPlanner').querySelector('[data-stock-mode]')?.focus();return;
+    }
+    if(replan&&!accept&&indices.some(i=>idsOf(d.days[i]).length)&&
+      !confirm(tr('Оновити меню · ','Refresh meals · ')+rangeLabel(indices)+'? '+
+        tr('Збережемо з’їдене, зафіксовані порції, напої та смаколики. Решту страв буде замінено.',
+        'Eaten meals, fixed servings, drinks and treats stay. Other dishes will be replaced.')))return;
+    const old={draft:d,days:d.days,basis:d.basis,period:d.period,pantryMode:d.pantryMode,stockChanged:d.stockChanged};
+    const result=accept?{days:offer.days,incomplete:0}:buildDays(indices,replan,t);
+    if(!accept&&onlyHome()&&exceedsInventory(result.days,old.days)){
+      d.days=old.days;notice=tr('Збережено попередній план. Перевірте запаси.','Previous plan retained. Check your stock.');render();return;
+    }
+    d.days=result.days;
+    if(accept)d.pantryMode='prefer';
+    d.period=indices.length;d.stockChanged=false;
+    if(replan&&indices.length===7)d.basis=basisOf(t);
+    if(accept||JSON.stringify(old.days)!==JSON.stringify(d.days))undo=old;
+    const expected={rot2:2,rot3:3,vary:7}[weekMode()];
+    notice=result.incomplete?tr('Не всі прийоми заповнено. Днів для перевірки — ','Some meals are unfilled. Days to review — ')+result.incomplete:
+      replan?tr('Меню оновлено · ','Meals updated · ')+rangeLabel(indices):tr('Тиждень доповнено без зміни обраних страв.','Week filled without changing selected dishes.');
+    if(indices.length===7&&expected&&result.distinct<expected)notice+=' '+tr('Різних меню: ','Distinct menus: ')+result.distinct+' / '+expected+'.';
+    offer=null;stockOpen=false;muted='';topUp=null;completion=null;swap=null;rerender();
+    if(replan)byId('dishPlanner').scrollIntoView({block:'start'});
   }
   const openMeals=new Set(),openFoods=new Set();
   const modalKey=(di,day,t,mid)=>JSON.stringify([topUpKey(di,day,t),mid]);
@@ -1594,12 +1894,12 @@ const dishPlanner = (() => {
     const actualNow=actual(di), incomplete=getPlan().some(m=>mealStatus(day,m,di,t)!=='ready');
     const weekEmpty=draft().days.some(d=>getPlan().some(m=>m.id!=='sw'&&!rows(d,m.id).length));
     const availableUndo=undo?.draft===draft()&&(undo.days||undo.di===di);
-    box.innerHTML='<section class="dp-day-intro"><h3>'+tr('Мій раціон','My meals')+' · '+escape(new Intl.DateTimeFormat(window.nutriLanguage==='en'?'en':'uk',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date((monday()+di)*86400000)))+'</h3>'+
+    box.innerHTML=(can?stockHtml():'')+'<section class="dp-day-intro"><h3>'+tr('Мій раціон','My meals')+' · '+escape(new Intl.DateTimeFormat(window.nutriLanguage==='en'?'en':'uk',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'}).format(new Date((monday()+di)*86400000)))+'</h3>'+
       (drift?'<div class="notice dp-retarget">'+(drift.norm?'<p><b>'+tr('Норма змінилася','Targets changed')+'</b>: '+drift.from.kcal+' → '+drift.to.kcal+tr(' ккал, білок ',' kcal, protein ')+drift.from.prot+' → '+drift.to.prot+tr(' г. Меню складене під попередню норму.',' g. The menu was built for the previous targets.')+'</p>':'')+
         (drift.treat?'<p><b>'+tr('Частка смаколику змінилася','Treat share changed')+'</b>: '+Math.round((drift.from.sw||0)*100)+'% → '+Math.round(drift.to.sw*100)+tr('%. Порції основних прийомів ще під попередню частку.','%. Main meal servings still follow the previous share.')+'</p>':'')+
         '<p class="hint">'+tr('Перерахунок змінить порції ще не з’їдених прийомів. Щоденник, зафіксовані порції, напої й смаколик не зміняться.','Recalculating changes servings of meals not yet eaten. The diary, fixed servings, drinks and treats stay as they are.')+'</p>'+
         '<div class="dp-actions"><button type="button" class="btn primary" data-dp="retarget">'+tr('Перерахувати порції','Recalculate servings')+'</button><button type="button" class="btn" data-dp="retarget-keep">'+tr('Залишити як є','Keep as is')+'</button></div></div>':'')+
-      energyHtml(tot,full,t,day,di)+(can?stockWarning(day,incomplete):'')+
+      energyHtml(tot,full,t,day,di)+(can?stockWarning(day,incomplete)+offerHtml(full):'')+
       (today?statusHtml(today.level,today.issues.join('; ')):'')+
       (today&&today.level!=='green'&&['vegan','vegetarian'].includes(state.profile.diet)&&!state.settings.powder&&tot.p<0.9*t.prot?
         '<p class="hint">'+tr('Рослинного білка з цих страв не вистачає до норми. Можна дозволити гороховий протеїн у «Нормах і налаштуваннях», і він з’явиться в перекусах.','Plant dishes do not reach the protein target. You can allow pea protein in “Targets and settings” to add it to snacks.')+'</p>':'')+
@@ -1646,7 +1946,7 @@ const dishPlanner = (() => {
        '<section class="dp-tools">'+'<p class="hint" data-dp-actual>'+tr('З’їдено: ','Eaten: ')+(actualNow.count?Math.round(actualNow.k)+tr(' ккал · Б ',' kcal · P ')+Math.round(actualNow.p)+tr(' · Ж ',' · F ')+Math.round(actualNow.f)+tr(' · В ',' · C ')+Math.round(actualNow.cb):'—')+'</p>'+
        '<div class="dp-actions">'+(can&&(weekEmpty||draft().mode==='auto')?'<button type="button" class="btn" data-dp="week">'+tr('Скласти меню на весь тиждень','Plan the whole week')+'</button>':'')+
        '<button type="button" class="btn" data-dp="extra">'+tr('+ Поза планом','+ Off-plan food')+'</button></div>'+
-       (can?stockHtml():'')+(can?'<details class="dp-more dp-menu-options" '+(menuOptionsOpen?'open':'')+'><summary>'+tr('Налаштування меню','Menu options')+'</summary><label class="f">'+tr('Як вам зручніше харчуватися?','How would you like to plan your meals?')+
+       (can?'<details class="dp-more dp-menu-options" '+(menuOptionsOpen?'open':'')+'><summary>'+tr('Налаштування меню','Menu options')+'</summary><label class="f">'+tr('Як вам зручніше харчуватися?','How would you like to plan your meals?')+
        '<select data-dp="week-mode">'+Object.entries(weekModes).map(([k,l])=>'<option value="'+k+'"'+(k===weekMode()?' selected':'')+'>'+tr(l[0],l[1])+'</option>').join('')+
        '</select><span class="hint">'+tr(...weekModes[weekMode()].slice(2))+'</span></label><label class="dp-simple"><input type="checkbox" data-dp="simple" '+(draft().simpleShopping?'checked':'')+'> '+tr('Прості покупки','Simple shopping')+'</label>'+planOptions()+'</details>':'')+'</section>'+
        (log().extras.some(x=>x.di===di)?'<section class="dp-card"><h4>'+tr('Поза планом','Off-plan food')+'</h4><ul>'+
@@ -1662,22 +1962,23 @@ const dishPlanner = (() => {
        '<details class="dp-more"><summary>'+tr('Тиждень · план / факт','Week · plan / actual')+'</summary>'+weeklyIntakeHtml()+'</details>';
     box.querySelectorAll('.dp-food-info').forEach(el=>el.addEventListener('toggle',()=>{if(el.isConnected){const key=el.dataset.dpRowKey;el.open?openFoods.add(key):openFoods.delete(key);}}));
     document.body.classList.toggle('dp-sheet-open',!!box.querySelector('.dp-sheet'));
+    if(can)bindStock(box.querySelector('.dp-home'),false);
     box.querySelector('.dp-home')?.addEventListener('toggle',e=>{if(e.target.isConnected)stockOpen=e.target.open;});
     box.querySelector('.dp-menu-options')?.addEventListener('toggle',e=>{if(e.target.isConnected)menuOptionsOpen=e.target.open;});
-    const list=shopping(), buy=list.filter(([p])=>!pantryHas(p.i)), week=can&&draft().days.some(d=>idsOf(d).length)?weekStatus(full):null;
+    const list=shopping(), buy=purchases(list), week=can&&draft().days.some(d=>idsOf(d).length)?weekStatus(full):null;
     const pantry=draft().pantry.map(ingredient).filter(Boolean);
     byId('dpShopping').innerHTML='<h3>'+tr('Покупки для плану зі страв','Dish-plan shopping')+'</h3>'+
       '<p class="hint">'+tr('Потрібно купити: ','To buy: ')+buy.length+' / '+list.length+tr(' позицій плану',' planned items')+'</p>'+
-      (list.length?'<ul class="dp-shopping">'+list.map(([p,g])=>'<li><label><input type="checkbox" data-dp-stock="'+escape(p.i)+'"'+(pantryHas(p.i)?' checked':'')+
-        '> <span>'+escape(name(p))+'</span></label><b>'+buyPortion(p,g)+'</b></li>').join('')+'</ul>'+
+      (list.length?'<ul class="dp-shopping">'+list.map(([p,g])=>'<li><label><input type="checkbox" data-dp-stock="'+escape(p.i)+'"'+(!shortage(p.i,g)?' checked':'')+
+        '> <span>'+escape(name(p))+'</span></label><b>'+buyPortion(p,g)+(pantryHas(p.i)&&shortage(p.i,g)?'<small class="fr-need">'+tr('Докупити ','Buy ')+buyPortion(p,shortage(p.i,g))+'</small>':'')+'</b></li>').join('')+'</ul>'+
         '<button class="btn" type="button" data-dp-copy '+(buy.length?'':'disabled')+'>'+tr('Скопіювати, що купити','Copy items to buy')+'</button>':
         '<p class="hint">'+tr('Список з’явиться, коли ви додасте страви.','Add dishes to populate the list.')+'</p>')+
       '<details class="dp-pantry" '+(pantryOpen?'open':'')+'><summary>'+tr('Що є вдома','What I have at home')+' · '+pantry.length+'</summary>'+
-        '<p class="hint">'+tr('Познач продукт, якщо його вистачає на план. Залишки в грамах не відстежуються.','Mark an item if you have enough for the plan. Stock amounts are not tracked.')+'</p>'+
+        '<p class="hint">'+tr('Позначка означає, що продукту вистачить на весь план. Для часткового запасу вкажіть кількість нижче.','Check items you have enough of for the plan. Set partial quantities below.')+'</p>'+
         '<form class="dp-controls" id="dpStockForm"><label>'+tr('Знайти продукт','Find an ingredient')+' <input type="search" name="query"></label>'+
         '<label>'+tr('Є вдома','In stock')+' <select name="food" aria-label="'+tr('Продукт є вдома','Ingredient in stock')+'" required></select></label>'+
         '<button type="submit" class="btn">'+tr('Додати','Add')+'</button></form>'+
-        '<ul class="dp-shopping">'+pantry.map(p=>'<li><span>'+escape(name(p))+'</span><button class="btn" type="button" data-dp-stock-remove="'+escape(p.i)+'">'+tr('Прибрати','Remove')+'</button></li>').join('')+'</ul></details>'+
+        '<ul class="dp-shopping">'+pantry.map(p=>'<li><span>'+escape(name(p))+'</span>'+quantityButton(p)+'<button class="btn" type="button" data-dp-stock-remove="'+escape(p.i)+'">'+tr('Прибрати','Remove')+'</button></li>').join('')+'</ul></details>'+
        '<div class="dp-actions"><button type="button" class="btn" data-dp-print '+(shareReason()?'disabled':'')+'>'+tr('PDF / друк','PDF / print')+'</button>'+
        '</div>'+
        (can?'<details class="dp-more dp-export"><summary>'+tr('Передача меню','Share the plan')+'</summary>'+(week?statusHtml(week.level,weekStatusText(week)):'')+(week&&week.level==='red'?'<p class="hint">'+escape(clientBlock())+'</p>':'')+'<button type="button" class="btn" data-dp-share '+(clientBlock()?'disabled':'')+'>'+tr('Створити клієнтське посилання','Create client link')+'</button></details>':'');
@@ -1685,8 +1986,8 @@ const dishPlanner = (() => {
     if(sf){
       const refresh=()=>{
         const q=sf.elements.query.value.trim().toLocaleLowerCase(), ls=sf.elements.food,value=ls.value;
-        const options=[...PRODUCTS.filter(p=>!p.recipe),...Object.values(RECIPE_PANTRY)]
-          .filter(p=>!pantryHas(p.i)&&(!q||name(p).toLocaleLowerCase().includes(q)))
+        const options=[...PRODUCTS,...Object.values(RECIPE_PANTRY)]
+          .filter(p=>stockSelectable(p)&&!pantryHas(p.i)&&(!q||name(p).toLocaleLowerCase().includes(q)))
           .sort((a,b)=>name(a).localeCompare(name(b)));
         ls.innerHTML='<option value="">'+tr('Оберіть зі списку','Choose from the list')+'</option>'+
           options.map(p=>'<option value="'+escape(p.i)+'">'+escape(name(p)+basis(p))+'</option>').join('');
@@ -1733,6 +2034,11 @@ const dishPlanner = (() => {
       const mid=swap.mid;swap=null;render();box.querySelector('[data-dp=swap][data-mid="'+mid+'"]')?.focus();
     });
     box.addEventListener('click',e=>{
+      const span=e.target.closest('[data-span]');
+      if(span&&canEdit()){
+        draft().period=Number(span.dataset.span);offer=null;rerender();
+        box.querySelector('[data-span="'+span.dataset.span+'"]')?.focus({preventScroll:true});return;
+      }
       const b=e.target.closest('button[data-dp]');if(!b||!activeMode()||planBlock())return;
       const {dp,mid}=b.dataset, n=+(b.dataset.index??-1), di=state.activeDay, day=draft().days[di]||{};
       if(dp==='extra'){openPicker('extra',-1);return;}
@@ -1755,17 +2061,7 @@ const dishPlanner = (() => {
       }
       if(dp==='edit-stock'){
         const panel=box.querySelector('.dp-home');panel.open=true;
-        panel.querySelector('select').focus({preventScroll:true});panel.scrollIntoView({block:'center'});return;
-      }
-      if(dp==='home-stock'){
-        const id=b.dataset.food;if(!homeShort.includes(id)||!stockSelectable(ingredient(id)))return;
-        stockOpen=true;
-        toggleStock(id,!pantryHas(id));
-        if(swap?.store===draft()){
-          const m=getPlan().find(x=>x.id===swap.mid),t=planTargets(day,di,calcTargets());
-          swap={...swap,key:swapKey(di,day,t,swap.mid),selected:-1,options:swapOptions(day,m,di,t,swap.only)};
-        }
-        rerender();box.querySelector('[data-dp=home-stock][data-food="'+id+'"]')?.focus();return;
+        panel.querySelector('select').focus({preventScroll:true});panel.scrollIntoView({block:'start'});return;
       }
       if(['swap','swap-preview','swap-apply','swap-close','swap-dismiss'].includes(dp)){
         if(!mealIds().includes(mid)||!maySwap(di,day,mid))return;
@@ -1795,6 +2091,9 @@ const dishPlanner = (() => {
         if(dp==='retarget'&&targetDrift(t)){
           const source=copy(draft().days);
           draft().days=retargetDays(t);
+          if(onlyHome()&&exceedsInventory(draft().days,source)){
+            draft().days=source;notice=tr('Збережено попередні порції. Перевірте запаси.','Servings retained. Check stock.');render();return;
+          }
           const changed=JSON.stringify(source)!==JSON.stringify(draft().days);
           if(changed)undo={draft:draft(),days:source,basis:draft().basis};
           const off=draft().days.filter((d,i)=>idsOf(d).length&&dayStatus(d,i,t).level!=='green').length;
@@ -1843,60 +2142,22 @@ const dishPlanner = (() => {
         if(JSON.stringify(result.day)!==JSON.stringify(day))editDay(result.day,msg);
         else {notice=msg;render();}
       }
-      if(dp==='week'||dp==='replan'){
-        if(onlyHome()&&!draft().pantry.map(ingredient).some(stockSelectable)){
-          notice=tr('Спочатку позначте продукти в розділі «Що є вдома».','Mark ingredients in your pantry first.');
-          stockOpen=true;render();box.querySelector('[data-stock-mode]')?.focus();return;
-        }
-        const source=copy(draft().days),t=calcTargets();
-        const replan=dp==='replan', oldBasis=draft().basis;
-        if(replan){
-          if(!confirm(tr('Підібрати тиждень заново? Збережемо з’їдені прийоми, зафіксовані порції, напої та смаколики. Інші страви буде замінено.',
-            'Refresh the week? Eaten meals, fixed portions, drinks and treats will stay. Other dishes will be replaced.')))return;
-          draft().days=source.map((d,i)=>Object.fromEntries(Object.entries(d).map(([m,list])=>[m,
-            isDone(i,m)||m==='sw'?list:list.filter(r=>r.lock||get(r.id)?.ml)])));
-          draft().basis=basisOf(t);topUp=null;completion=null;swap=null;
-        }
-        const mode=weekMode(),anchors=[],seen=new Set();
-        /* Уже складені дні (зокрема сьогоднішній) входять у ротацію: вони стають опорними для свого місця,
-           а в режимі «щодня нове» нові дні їх не повторюють. */
-        const width=mode==='rot2'?2:mode==='rot3'?3:0;
-        const ready=draft().days.map((d,i)=>({d,i})).filter(({d})=>mandatory().every(m=>rows(d,m.id).length)&&idsOf(d).every(r=>item(r)))
-          .sort((a,b)=>(b.i===state.activeDay)-(a.i===state.activeDay)||a.i-b.i);
-        for(const {d,i} of ready){seen.add(dayKey(d));if(width&&!anchors[i%width])anchors[i%width]=d;}
-        let incomplete=0;
-        for(const [idx,planned] of draft().days.entries()){
-          if(idsOf(planned).some(r=>!item(r))){incomplete++;continue;}
-          const goal=planTargets(planned,idx,t), result=fillWeekDay(planned,idx,goal,mode,anchors,seen);
-          if(!result.stopped)result.day=tuneServings(result.day,planned,idx,goal);
-          /* Якщо реальні порції не дотягують до норми (наприклад, сніданок уже позначено з'їденим без страв),
-             день доповнюємо невеликою добавкою так само, як «Баланс дня». */
-          for(let n=0;n<4&&!result.stopped&&mandatory().every(m=>rows(result.day,m.id).length||isDone(idx,m.id))&&total(result.day).k<0.94*goal.kcal;n++){
-            const [own,fresh]=topUpOptions(result.day,idx,goal,true), x=own||fresh;
-            if(!x)break;
-            result.day={...result.day};for(const e of x.entries)result.day[e.mid]=[...rows(result.day,e.mid),e.row];
-          }
-          draft().days[idx]=result.day;
-          if(!result.stopped&&mandatory().every(m=>rows(result.day,m.id).length)){
-            seen.add(dayKey(result.day));anchors[idx]=result.day;
-          }
-          if(result.stopped)incomplete++;
-        }
-        if(JSON.stringify(source)!==JSON.stringify(draft().days))undo={draft:draft(),days:source,basis:oldBasis};
-        notice=incomplete?tr('Не всі прийоми можна заповнити без порушення цілі або обмежень.','Some meals could not be filled within your goals or restrictions.')+
-          ' '+tr('Перевірте дні: ','Review days: ')+incomplete:replan?tr('Меню оновлено за вподобаннями.','Menu refreshed using your preferences.'):tr('Тиждень доповнено без зміни обраних страв.','Week filled without changing selected dishes.');
-        const expected={rot2:2,rot3:3,vary:7}[mode];
-        if(expected&&seen.size<expected)notice+=' '+tr('Різних меню: ','Distinct menus: ')+seen.size+' / '+expected+'. '+tr('Збережені страви й обмеження мають пріоритет.','Existing dishes and restrictions take priority.');
-        muted='';rerender();
-        if(replan){
-          box.scrollIntoView({block:'start'});
-          box.querySelector('[data-dp=undo]')?.focus({preventScroll:true});
-        }
+      if(['build','replan','week','accept-offer'].includes(dp)){refreshPeriod(dp);return;}
+      if(dp==='offer'){
+        b.disabled=true;b.textContent=tr('Підбираємо…','Planning…');
+        requestAnimationFrame(()=>setTimeout(()=>{
+          if(!b.isConnected)return;
+          makeOffer(calcTargets());render();box.querySelector('.fr-offer')?.scrollIntoView({block:'start'});
+        },0));
+        return;
       }
+      if(dp==='close-offer'){offer=null;render();return;}
       if(dp==='undo'&&undo?.draft===draft()&&(undo.days||undo.di===di)){
         if(undo.days)draft().days=undo.days;else draft().days[di]=undo.day;
         if(undo.skipped)draft().skipped=undo.skipped;
         if(undo.basis)draft().basis=undo.basis;
+        if(undo.period){draft().period=undo.period;draft().pantryMode=undo.pantryMode;draft().stockChanged=undo.stockChanged;}
+        offer=null;
         undo=null;notice='';muted='';rerender();
       }
       if(dp==='remove'&&rows(day,mid)[n]&&!rows(day,mid)[n].lock)editDay({...day,[mid]:rows(day,mid).filter((_,i)=>i!==n)});
@@ -1909,10 +2170,6 @@ const dishPlanner = (() => {
 
     });
     box.addEventListener('change',e=>{
-      if(e.target.matches('[data-stock-mode]')&&canEdit()&&Object.hasOwn(pantryModes,e.target.value)){
-        draft().pantryMode=e.target.value;stockOpen=true;swap=null;completion=null;topUp=null;
-        rerender();box.querySelector('[data-stock-mode]')?.focus();return;
-      }
       const mode=e.target.closest('select[data-dp=week-mode]');
       if(mode&&canEdit()&&!planBlock()&&Object.hasOwn(weekModes,mode.value)){
         state.settings.weekMode=mode.value;menuOptionsOpen=true;rerender();
@@ -2016,9 +2273,11 @@ const dishPlanner = (() => {
       if(e.target.closest('[data-dp-print]')&&!shareReason()){buildDishPrint();window.print();return;}
       const sharing=e.target.closest('[data-dp-share]');
       if(sharing&&canEdit()&&!clientBlock()){await shareDish(sharing);return;}
+      const amount=e.target.closest('[data-qty]');
+      if(amount){editQuantity(amount);return;}
       const rem=e.target.closest('[data-dp-stock-remove]');
       if(rem){pantryOpen=true;markStock(rem.dataset.dpStockRemove,false);return;}
-      const b=e.target.closest('[data-dp-copy]'), list=shopping().filter(([p])=>!pantryHas(p.i));
+      const b=e.target.closest('[data-dp-copy]'), list=purchases();
       if(!b||!list.length)return;
       try{
         await navigator.clipboard.writeText(list.map(([p,g])=>name(p)+' — '+buyPortion(p,g)).join('\n'));
@@ -2096,7 +2355,10 @@ const dishPlanner = (() => {
         })).join('')+'</tbody></table></section>';
     }).join('');
     byId('printView').innerHTML=heading+note+warn+lines+'<h3>'+tr('Продукти на тиждень','Weekly ingredients')+'</h3><ul>'+
-      shopping().map(([p,g])=>'<li>'+escape(name(p))+' · '+buyPortion(p,g)+'</li>').join('')+'</ul>';
+      shopping().map(([p,g])=>'<li>'+escape(name(p))+' · '+buyPortion(p,g)+'</li>').join('')+'</ul>'+
+      (draft().pantry.length?'<h3>'+tr('Докупити для плану','To buy for the plan')+'</h3>'+
+        (purchases().length?'<ul>'+purchases().map(([p,g])=>'<li>'+escape(name(p))+' · '+buyPortion(p,g)+'</li>').join('')+'</ul>':
+          '<p>'+tr('Докуповувати нічого не потрібно.','No purchases needed.')+'</p>'):'');
   }
   return {sanitize,render,activeMode,initialize,wizardStock,validateStock,diary,inactiveMeals,transferInactive,setMode:mode=>{draft().mode=mode;}};
 })();
