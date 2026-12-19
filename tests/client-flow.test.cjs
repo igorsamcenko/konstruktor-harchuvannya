@@ -974,6 +974,52 @@ async function main(){
     assert.deepEqual(errors,[]);
     console.log('v82: visible fridge, 3/7 days, shared stock, partial shopping, reload, preview, apply and undo passed');
 
+
+    const v84=await browser.newPage({viewport:{width:360,height:780},hasTouch:true,isMobile:true,colorScheme:'dark'});
+    v84.on('pageerror',e=>errors.push(e));
+    await v84.goto(url);await v84.locator('#forMe').tap();
+    for(let i=0;i<2;i++)await v84.locator('#wizardNext').tap();
+    const setup=v84.locator('#wizardStock'), menu84=v84.locator('.dp-home');
+    const tapStock=async (panel,id)=>panel.locator('[data-stock-id='+id+']').tap();
+    const nav84=async (panel,action)=>panel.locator('.fr-top [data-fr-'+action+']').tap();
+    await setup.locator('summary').tap();
+    await setup.locator('[data-cat-stock="2"]').tap();
+    const egg=setup.locator('[data-stock-id=p18]');
+    const y84=(await egg.boundingBox()).y;
+    assert(y84>=0&&y84<400,'the ingredient list opens in view on a phone');
+    await egg.locator('.fr-check').tap();
+    await tapStock(setup,'d02');
+    assert.equal(await egg.getAttribute('aria-pressed'),'true');
+    assert(Math.abs((await egg.boundingBox()).y-y84)<2,'quick taps on adjacent choices do not move the first row');
+    assert.equal(await setup.locator('[data-fr-review] strong').innerText(),'2');
+    await tapStock(setup,'d18');
+    await nav84(setup,'back');
+    assert.equal(await setup.locator('[data-cat-stock="2"] small').innerText(),'3');
+    await setup.locator('[data-cat-stock="5"]').tap();
+    await tapStock(setup,'v01');
+    await nav84(setup,'review');
+    assert.equal(await setup.locator('[data-stock-id]').count(),4);
+    await tapStock(setup,'d18');
+    assert.equal(await setup.locator('[data-stock-id]').count(),3);
+    await setup.locator('[data-chip-qty=p18]').tap();
+    await v84.locator('#stockQty input').fill('6');
+    await v84.locator('#stockQty [type=submit]').tap();
+    await nav84(setup,'close');
+    await v84.locator('#wizardNext').tap();
+    await menu84.locator('summary').tap();
+    await menu84.locator('[data-cat-stock="2"]').tap();
+    assert.match(await menu84.locator('[data-chip-qty=p18]').innerText(),/^6 шт/);
+    await menu84.locator('input').fill('кефір');
+    await tapStock(menu84,'d01');await tapStock(menu84,'d14');
+    await nav84(menu84,'back');
+    await v84.setViewportSize({width:320,height:720});
+    assert(await v84.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await nav84(menu84,'review');
+    assert.deepEqual(await v84.evaluate(()=>state.dishDraft.pantry),['p18','d02','v01','d01','d14']);
+    assert(await v84.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(errors,[]);
+    console.log('v84: touchscreen categories, stable multi-select, quantities, search, selected items and 320px passed');
+
   } finally {
     await browser.close();
   }

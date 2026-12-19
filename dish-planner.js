@@ -1499,25 +1499,44 @@ const dishPlanner = (() => {
   // Check actual ingredients, including edited recipes. Keep saved meals and diary readable.
   const stockAllows=(p,parts)=>!onlyHome()||!!p&&(parts?Object.keys(parts):partsOf(p)).every(pantryHas);
   const stockedRows=list=>!onlyHome()||list.every(r=>stockAllows(get(r.id),r.parts));
+  // One catalogue for setup and the plan. Keep familiar items first, then list the rest.
   const stockGroups=[
-    ['М’ясо та птиця','Meat & poultry',['p01','p02','p03','p05','p07','p34','p04']],
-    ['Риба','Fish',['p09','p11','p12','p15','p14','p23','p24','p42']],
-    ['Яйця та молочні','Eggs & dairy',['p18','d02','p20','d05','p21','d01','d03','f13','d08']],
-    ['Крупи та гарніри','Grains & sides',['c01','c02','c04','c10','c11','c05','c03','c08','c09','c07','rice','buck','potato']],
-    ['Бобові та тофу','Legumes & tofu',['vp07','vp08','vp09','vp13','vp11','vp14']],
-    ['Овочі','Vegetables',['v01','v02','v08','v03','v04','v05','v09','v12','v20']],
-    ['Фрукти','Fruit',['r01','r02','r03','r04','r05','r06','r33']],
-    ['Олії та горіхи','Oils & nuts',['f02','f01','f04','f05','f06','f09']],
-    ['Хліб','Bread',['c13','c25','c26','dpwhitebread','dpbaguette']],
-    ['Смаколики','Treats',['s01','s02','s06','s08','s18','s24']]
+    ['М’ясо та птиця','Meat & poultry','coral','p01 p02 p03 p05 p07 p34 p04','protein'],
+    ['Риба','Fish','blue','p09 p11 p12 p15 p14 p23 p24 p42 p10 p13 p29 p38 p43 p44 p45 p46'],
+    ['Яйця та молочні','Eggs & dairy','gold','p18 d02 p20 d05 p21 d01 d03 f13 d08 p19 p39 p41 f03 f23 f24 f25 f26 f27 f28 f29 dpgouda dpedam dpcheddar dpparm dpcream d13','dairy'],
+    ['Крупи та гарніри','Grains & sides','sand','c01 c02 c04 c10 c11 c05 c03 c08 c09 c07 rice buck potato','carb'],
+    ['Бобові та тофу','Legumes & tofu','plum','vp07 vp08 vp09 vp13 vp11 vp14 vp10 vp12 c17 c18 c19 c24'],
+    ['Овочі','Vegetables','leaf','v01 v02 v08 v03 v04 v05 v09 v12 v20 f30','veg'],
+    ['Фрукти','Fruit','rose','r01 r02 r03 r04 r05 r06 r33','fruit'],
+    ['Олії та горіхи','Oils & nuts','gold','f02 f01 f04 f05 f06 f09','fat'],
+    ['Хліб','Bread','sand','c13 c25 c26 dpwhitebread dpbaguette c14 c15 c27 c33'],
+    ['Смаколики','Treats','plum','s01 s02 s06 s08 s18 s24','sweet'],
+    ['Напої','Drinks','blue','dpcoffee dptea d19 s51 s52 s53 s54 s55 s56 s57 s58 s59 s60 s61'],
+    ['Соуси й інше','Sauces & more','leaf','dpketchup dpmustard dpsoysauce vinegar sweetener f22']
   ];
+  const stockIcons=[
+    '<path d="m10 21-5 5c-3-1-4 3-1 4 1 3 5 2 4-1l5-5" fill="#fff1d0"/><path d="M23 3c-6-1-16 7-14 14l6 6c7 2 16-9 14-14-1-3-3-5-6-6Z" fill="#ef8061"/><path d="M14 13q2-5 7-5" stroke="#fff0c9"/>',
+    '<path d="M9 16 2 10v12l7-6c5 10 16 9 22 0C25 7 14 6 9 16Z" fill="#56b7ea"/><path d="M19 10q-4 6 0 12M13 10l3-5 6 4" fill="#4685d8"/><circle cx="24" cy="15" r="1"/>',
+    '<path d="M17 9l4-6h6l3 6v18H17Z" fill="#fff9e7"/><path d="M17 9h13v9H17Z" fill="#7ec1f8"/><path d="M22 3v6"/><path d="M3 21C3 15 8 7 12 7s9 8 9 14c0 11-18 11-18 0Z" fill="#fff9e7"/><circle cx="12" cy="21" r="5" fill="#ffb325" stroke="none"/>',
+    '<path d="M5 18C5 6 26 4 27 18Z" fill="#fff2ce"/><path d="m18 11 6-9m-1 10 7-7"/><path d="M2 17h28Q26 32 16 29 6 32 2 17Z" fill="#eb9961"/><path d="M6 21h20" stroke="#fff1cc"/>',
+    '<path d="M9 4C1 6 0 20 10 20c8 0 1-7 6-11 2-4-3-7-7-5Z" fill="#e19aba"/><path d="M22 11c-6 1-2 9-9 11-5 4 2 10 9 7 9-3 10-20 0-18Z" fill="#ba87e1"/><path d="M20 22q3-1 4-5" stroke="#fff2d5"/>',
+    '<path d="M21 11q-5-6-1-10 5 2 4 7 2-6 7-5 0 5-6 7 4 0 6 3-4 4-10-2Z" fill="#60bd70"/><path d="M4 29C0 25 10 10 15 8c6-2 11 3 10 9-1 5-18 15-21 12Z" fill="#ff9a43"/><path d="m11 13 4 4m-8 3 3 3m6-1 2 2"/>',
+    '<path d="M16 10C2 2 1 19 8 27q3 4 8 1 5 3 9-1c7-8 5-24-9-17Z" fill="#f56976"/><path d="M16 10q0-6-3-8"/><path d="M17 7q2-7 10-5-2 7-10 5Z" fill="#7bc879"/><path d="M9 14q-2 2-1 5" stroke="#fff5de"/>',
+    '<path d="M6 3h8v7q4 2 4 6v13H2V16q0-4 4-6Z" fill="#ffc752"/><path d="M5 2h10v4H5Z" fill="#9ab846"/><path d="M3 15h14v8H3Z" fill="#fff3c8"/><path d="M20 28c-6-4 0-13 8-14 3 9 0 17-8 14Z" fill="#d98f52"/><path d="m21 25 4-6"/>',
+    '<path d="M7 26C-2 25 2 12 9 8 20 1 34 12 29 23q-2 3-6 3Z" fill="#edac55"/><path d="M9 9q5 2 5 7m1-9q5 2 6 7m1-6q4 2 5 6" stroke="#fff0b0"/>',
+    '<path d="M6 16h20l-3 13H9Z" fill="#b892ec"/><path d="m13 20 1 6m5-6-1 6"/><path d="M6 18c-4-3-1-7 2-8 0-9 16-9 16 0 6 1 6 11-3 8q-5 4-10 0Z" fill="#ffd0dd"/><circle cx="16" cy="5" r="3" fill="#ed597a"/>',
+    '<path d="m16 16 6-13h7"/><path d="M5 9h21l-3 20H8Z" fill="#d3f4ff"/><path d="M6 15q4-3 10 0t9 0l-2 14H8Z" fill="#68b8fa"/><path d="m10 18 1 7" stroke="white"/>',
+    '<path d="M11 11V6h10v5l5 6v12H6V17Z" fill="#f08556"/><path d="M10 3h12v5H10Z" fill="#8cc772"/><path d="M6 17h20v9H6Z" fill="#fff0bf"/><path d="M13 22q0-4 7-3-1 6-7 3Z" fill="#60bf77"/>'
+  ];
+  const stockIcon=i=>'<svg width="34" height="34" aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="#473832" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">'+stockIcons[i]+'</svg>';
+  const frMark=checked=>'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(checked?'m5 12 5 5 9-10':'M5 12h14M12 5v14')+'"/></svg>';
   const stockSelectable=p=>p&&!p.recipe&&available(p)&&!p.excludes?.some(tag=>state.settings.activePresets?.includes(tag));
   const selectedStock=()=>draft().pantry.map(ingredient).filter(stockSelectable);
   const modeField=()=>'<label class="f stock-mode">'+tr('Як підбирати страви?','How should meals be chosen?')+
     '<select data-stock-mode>'+Object.entries(pantryModes).map(([id,label])=>'<option value="'+id+'" '+(pantryMode()===id?'selected':'')+'>'+tr(...label)+'</option>').join('')+'</select></label>';
   const modeHint=()=>onlyHome()?tr('Використаємо тільки вибрані продукти в межах запасу. Якщо їх бракує, покажемо, що докупити.','Use only stocked quantities. If supplies run short, see what to buy.'):
     pantryMode()==='any'?tr('Запаси вплинуть лише на список покупок.','Inventory affects the shopping list only.'):
-    tr('Спочатку шукаємо збалансоване меню без покупок. За потреби додамо інші продукти.','First look for a balanced plan without purchases, then add other ingredients if needed.');
+    tr('Спершу використаємо ваші продукти. Решту додамо до покупок.','First look for a balanced plan without purchases, then add other ingredients if needed.');
   const fridgeIcon='<svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="2" width="14" height="19" rx="3"/><path d="M5 10h14M8.5 6v1.5m0 5.5v3M8 21v1m8-1v1"/></svg>';
   const quantityButton=(p,chip=false)=>'<button class="fr-qty" type="button" data-'+(chip?'chip-':'')+'qty="'+escape(p.i)+'" aria-label="'+escape(tr('Кількість · ','Amount · ')+name(p))+'">'+(Number.isFinite(capacity(p.i))?quantityText(p.i):tr('Кількість','Amount'))+'</button>';
   function editQuantity(button){
@@ -1564,52 +1583,79 @@ const dishPlanner = (() => {
     const sub=tr(...pantryModes[pantryMode()]);
     const action=count?tr('Змінити','Edit'):tr('Додати','Add');
     return '<summary>'+fridgeIcon+'<span><strong>'+tr('Мій холодильник','My fridge')+(count?' · '+count:'')+'</strong>'+
-      '<small data-stock-count>'+sub+'</small></span><span class="fr-edit">'+action+'</span></summary>';
+      '<small data-stock-count>'+sub+'</small></span><span class="fr-edit"><span>'+action+'</span><span>'+tr('Згорнути','Collapse')+'</span></span></summary>';
   }
   function stockEditor(wiz){
-    const selected=selectedStock(), excluded=draft().pantry.length-selected.length;
+    const excluded=draft().pantry.length-selectedStock().length;
     return stockHeader()+'<div class="fr-body">'+modeField()+'<p class="hint" data-stock-hint>'+modeHint()+'</p>'+
       (wiz?'<b>'+tr('Скласти меню на','Plan for')+'</b>'+periodBtns(true):'')+
-      '<label class="f">'+tr('Що є вдома?','What do you have?')+'<input type="search" autocomplete="off" placeholder="'+tr('Знайти продукт','Search ingredients')+'"></label>'+
-      '<div class="fr-tabs" role="group" aria-label="'+tr('Категорії','Categories')+'"></div><div data-stock-results></div>'+
-      '<p class="hint">'+tr('Позначте продукт. Якщо його мало, натисніть «Кількість». Без кількості запасу вистачає на план.','Select ingredients. Set amounts for limited supplies. Otherwise we assume enough for the plan.')+'</p>'+
+      '<div class="fr-picker">'+
+      '<label class="fr-search"><strong>'+tr('Що є вдома?','What do you have?')+'</strong><span>'+
+      '<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>'+
+      '<input type="search" autocomplete="off" placeholder="'+tr('Знайти продукт','Search ingredients')+'"></span></label>'+
+      '<div class="fr-top"></div><div class="fr-tabs" role="group" aria-label="'+tr('Категорії','Categories')+'"></div>'+
+      '<div data-stock-results></div></div>'+
       (excluded?'<p class="hint">'+tr('Поза підбором через обмеження — ','Filtered out by restrictions — ')+excluded+'</p>':'')+
-      (selected.length?'<div class="fr-selected"><b>'+tr('Мої запаси','My supplies')+' · '+selected.length+'</b>'+selected.map(p=>'<div><span>'+escape(name(p))+'</span>'+quantityButton(p)+
-        '<button type="button" data-fr-remove="'+escape(p.i)+'" aria-label="'+escape(tr('Прибрати ','Remove ')+name(p))+'">×</button></div>').join('')+'</div>':'')+
-      '<button type="button" class="btn fr-close" data-fr-close>'+tr('Готово','Done')+'</button></div>';
+      '<div class="fr-bottom"></div></div>';
   }
   function bindStock(root,wiz){
     const input=root.querySelector('input[type=search]'), results=root.querySelector('[data-stock-results]'),tabs=root.querySelector('.fr-tabs');
-    let category=-1;
-    const groups=stockGroups.map(([uk,en,ids],i)=>({title:tr(uk,en),i,ps:ids.map(ingredient).filter(stockSelectable)})).filter(g=>g.ps.length);
-    const popular=[...new Set([...homeShort,'p20','d02','vp13','vp08','c10','r02','f04','f01','v02','v08'])].map(ingredient).filter(stockSelectable);
+    const top=root.querySelector('.fr-top'),bottom=root.querySelector('.fr-bottom'), picker=root.querySelector('.fr-picker');
+    const ui=editorView?.wiz===wiz?editorView:null;
+    let category=ui?.category??-1;
+    input.value=ui?.query||'';
     const catalogue=[...new Map([...Object.values(RECIPE_PANTRY),...PRODUCTS].map(p=>[p.i,p])).values()].filter(stockSelectable);
+    const popular=[...new Set([...homeShort,'p20','d02','vp13','vp08','c10','r02','f04','f01'])].map(ingredient).filter(stockSelectable);
+    // Assign specific items (e.g. cheese or seafood) before using the broad nutrient group.
+    const groups=stockGroups.map(([uk,en,tone,ids,kind],i)=>({title:tr(uk,en),i,tone,kind,ps:ids.split(' ').map(ingredient).filter(stockSelectable)}));
+    const assigned=new Set(groups.flatMap(g=>g.ps.map(p=>p.i)));
+    for(const p of catalogue)if(!assigned.has(p.i))(groups.find(g=>g.kind===p.c)||groups.at(-1)).ps.push(p);
+    const back=()=>'<button type="button" data-fr-back><span aria-hidden="true">‹</span>'+tr('Категорії','Categories')+'</button>';
     function filter(){
-      const q=foodSearchKey(input.value);
-      tabs.hidden=!!q;
-      tabs.innerHTML=[{title:tr('Часті','Common'),i:-1},...groups].map(g=>'<button type="button" data-cat-stock="'+g.i+'" aria-pressed="'+(category===g.i)+'">'+g.title+'</button>').join('');
+      const q=foodSearchKey(input.value),selected=selectedStock(),count=selected.length;
+      const home=!q&&category===-1, review=!q&&category===-2;
+      const group=!q&&category>=0?groups[category]:null;
       const shown=q?catalogue.map(p=>({p,rank:foodSearchRank(p,q,name(p))})).filter(x=>x.rank>=0)
-        .sort((a,b)=>b.rank-a.rank||name(a.p).localeCompare(name(b.p))).map(x=>x.p).slice(0,35):groups.find(g=>g.i===category)?.ps||popular;
-      results.innerHTML=shown.length?'<div class="dp-home-choices">'+shown.map(p=>'<span class="fr-choice"><button type="button" class="dp-home-chip" '+
-        (wiz?'':'data-dp="home-stock" data-food="'+escape(p.i)+'" ')+'data-stock-id="'+escape(p.i)+'" aria-pressed="'+pantryHas(p.i)+'">'+escape(name(p))+'</button>'+
-         (pantryHas(p.i)?quantityButton(p,true):'')+'</span>').join('')+'</div>':
-        '<p class="hint">'+tr('Немає збігів за вашими умовами.','No matching ingredients.')+'</p>';
+        .sort((a,b)=>b.rank-a.rank||name(a.p).localeCompare(name(b.p))).map(x=>x.p):
+        review?selected:group?group.ps:popular;
+      const title=q?tr('Результати пошуку','Search results'):review?tr('Мої продукти','My ingredients'):
+        group?group.title:tr('Часті продукти','Common ingredients');
+      top.innerHTML=(home?'<b>'+tr('Категорії','Categories')+'</b>':back())+
+        (review?'':'<button type="button" data-fr-review>'+tr('Вибрано','Selected')+' <strong aria-live="polite">'+count+'</strong><span aria-hidden="true">›</span></button>')+
+        '<button type="button" class="fr-done" data-fr-close>'+tr('Готово','Done')+'</button>';
+      tabs.hidden=!home;
+      tabs.innerHTML=home?groups.filter(g=>g.ps.length).map(g=>{
+        const n=g.ps.filter(p=>pantryHas(p.i)).length;
+        return '<button type="button" data-cat-stock="'+g.i+'" data-tone="'+g.tone+'">'+stockIcon(g.i)+'<span>'+g.title+'</span>'+
+          (n?'<small aria-label="'+tr('Вибрано ','Selected ')+n+'">'+n+'</small>':'<i aria-hidden="true">›</i>')+'</button>';
+      }).join(''):'';
+      const hint=review?tr('Натисніть галочку, щоб прибрати продукт.','Tap a checkmark to remove an item.'):
+        tr('Натисніть + біля кожного продукту. Кількість — за бажанням.','Tap + for each ingredient. Amounts are optional.');
+      results.innerHTML='<div class="fr-title" tabindex="-1" data-tone="'+(group?.tone||'blue')+'">'+
+        (group?stockIcon(group.i):'')+'<div><h4>'+title+'</h4><p>'+(!shown.length?(review?tr('Ще нічого не вибрано.','Nothing selected yet.'):tr('Збігів немає. Спробуйте іншу назву.','No results. Try another name.')):hint)+'</p></div></div>'+
+        (shown.length?'<div class="dp-home-choices">'+shown.map(p=>{
+          const has=pantryHas(p.i);
+          return '<div class="fr-choice"><button type="button" class="dp-home-chip" '+
+            (wiz?'':'data-dp="home-stock" data-food="'+escape(p.i)+'" ')+'data-stock-id="'+escape(p.i)+'" aria-pressed="'+has+'" '+
+            'aria-label="'+escape((has?tr('Прибрати ','Remove '):tr('Додати ','Add '))+name(p))+'">'+
+            '<span class="fr-check">'+frMark(has)+'</span><span>'+escape(name(p))+'</span></button>'+
+            (has?quantityButton(p,true):'')+'</div>';
+        }).join('')+'</div>':'');
+      bottom.innerHTML=(!home?back():'')+'<button class="fr-done" type="button" data-fr-close>'+tr('Готово','Done')+(count?' · '+count:'')+'</button>';
     }
     input.oninput=filter;
-    const restore=()=>{
-      const ui=editorView;
-      if(!ui||ui.wiz!==wiz)return;
-      category=ui.category;input.value=ui.query;
-    };
-    restore();filter();
+    input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();input.blur();}};
+    filter();
     const refresh=(selector,query=input.value)=>{
-      const top=root.getBoundingClientRect().top;
+      const anchor=root.querySelector(selector);
+      const y=anchor?.getBoundingClientRect().top;
       editorView={wiz,query,category};
       try{if(wiz)wizardStock(true);else {stockOpen=true;rerender();}}finally{editorView=null;}
       const panel=wiz?root:byId('dishPlanner').querySelector('.dp-home');
       if(!panel)return;
-      (panel.querySelector(selector)||panel.querySelector('input'))?.focus({preventScroll:true});
-      if(top<0&&query)panel.querySelector('input')?.scrollIntoView({block:'center'});
+      const next=panel.querySelector(selector);
+      (next||panel.querySelector('[data-fr-back]')||panel.querySelector('input'))?.focus({preventScroll:true});
+      if(next&&anchor&&y>=0&&y<innerHeight)window.scrollBy({top:next.getBoundingClientRect().top-y,behavior:'instant'});
     };
     root.refreshStock=refresh;
     root.onchange=e=>{
@@ -1623,18 +1669,25 @@ const dishPlanner = (() => {
       const b=e.target.closest('button');if(!b)return;
       e.stopPropagation();
       const a=b.dataset;
-      if(a.frClose!==undefined){root.open=false;root.querySelector('summary').focus();return;}
-      if(a.catStock!==undefined){
-        category=Number(a.catStock);filter();
-        tabs.querySelector('[data-cat-stock="'+category+'"]').focus({preventScroll:true});return;
+      if(a.frClose!==undefined){
+        root.open=false;root.querySelector('summary').focus({preventScroll:true});
+        root.scrollIntoView({block:'start',behavior:'instant'});return;
       }
-      if(a.chipQty||a.qty){editQuantity(b);return;}
+      if(a.catStock!==undefined||a.frBack!==undefined||a.frReview!==undefined){
+        const previous=category;
+        category=a.frBack!==undefined?-1:a.frReview!==undefined?-2:Number(a.catStock);
+        input.value='';filter();
+        const target=category===-1?tabs.querySelector('[data-cat-stock="'+previous+'"]')||top.querySelector('button'):results.querySelector('.fr-title');
+        target.focus({preventScroll:true});
+        picker.scrollIntoView({block:'start',behavior:'instant'});return;
+      }
+      if(a.chipQty){editQuantity(b);return;}
       if(a.span){draft().period=Number(a.span);refresh('[data-span="'+a.span+'"]');return;}
-      const id=a.stockId||a.frRemove;
+      const id=a.stockId;
       if(!id||!stockSelectable(ingredient(id)))return;
       toggleStock(id,!pantryHas(id));
       byId('formAlert').textContent='';
-      refresh(input.value?'input':'[data-stock-id="'+id+'"]','');
+      refresh('[data-stock-id="'+id+'"]');
     };
   }
   function wizardStock(show){
