@@ -1610,10 +1610,11 @@ const dishPlanner = (() => {
     const groups=stockGroups.map(([uk,en,tone,ids,kind],i)=>({title:tr(uk,en),i,tone,kind,ps:ids.split(' ').map(ingredient).filter(stockSelectable)}));
     const assigned=new Set(groups.flatMap(g=>g.ps.map(p=>p.i)));
     for(const p of catalogue)if(!assigned.has(p.i))(groups.find(g=>g.kind===p.c)||groups.at(-1)).ps.push(p);
-    const back=()=>'<button type="button" data-fr-back><span aria-hidden="true">‹</span>'+tr('Категорії','Categories')+'</button>';
+    const back=(up=false)=>'<button type="button" data-fr-back><span aria-hidden="true">'+(up?'↑':'‹')+'</span>'+tr('Категорії','Categories')+'</button>';
     function filter(){
       const q=foodSearchKey(input.value),selected=selectedStock(),count=selected.length;
       const home=!q&&category===-1, review=!q&&category===-2;
+      const finishLabel=home?tr('Закрити','Close'):tr('Готово','Done');
       const group=!q&&category>=0?groups[category]:null;
       const shown=q?catalogue.map(p=>({p,rank:foodSearchRank(p,q,name(p))})).filter(x=>x.rank>=0)
         .sort((a,b)=>b.rank-a.rank||name(a.p).localeCompare(name(b.p))).map(x=>x.p):
@@ -1622,7 +1623,7 @@ const dishPlanner = (() => {
         group?group.title:tr('Часті продукти','Common ingredients');
       top.innerHTML=(home?'<b>'+tr('Категорії','Categories')+'</b>':back())+
         (review?'':'<button type="button" data-fr-review>'+tr('Вибрано','Selected')+' <strong aria-live="polite">'+count+'</strong><span aria-hidden="true">›</span></button>')+
-        '<button type="button" class="fr-done" data-fr-close>'+tr('Готово','Done')+'</button>';
+        '<button type="button" class="fr-done" data-fr-close>'+finishLabel+'</button>';
       tabs.hidden=!home;
       tabs.innerHTML=home?groups.filter(g=>g.ps.length).map(g=>{
         const n=g.ps.filter(p=>pantryHas(p.i)).length;
@@ -1641,7 +1642,7 @@ const dishPlanner = (() => {
             '<span class="fr-check">'+frMark(has)+'</span><span>'+escape(name(p))+'</span></button>'+
             (has?quantityButton(p,true):'')+'</div>';
         }).join('')+'</div>':'');
-      bottom.innerHTML=(!home?back():'')+'<button class="fr-done" type="button" data-fr-close>'+tr('Готово','Done')+(count?' · '+count:'')+'</button>';
+      bottom.innerHTML=back(home)+'<button class="fr-done" type="button" data-fr-close>'+finishLabel+(count?' · '+count:'')+'</button>';
     }
     input.oninput=filter;
     input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();input.blur();}};
@@ -1669,15 +1670,20 @@ const dishPlanner = (() => {
       const b=e.target.closest('button');if(!b)return;
       e.stopPropagation();
       const a=b.dataset;
-      if(a.frClose!==undefined){
+      // Only the category grid closes the fridge. Both Done buttons return one level up.
+      const finish=a.frClose!==undefined;
+      if(finish&&!tabs.hidden){
         root.open=false;root.querySelector('summary').focus({preventScroll:true});
         root.scrollIntoView({block:'start',behavior:'instant'});return;
       }
-      if(a.catStock!==undefined||a.frBack!==undefined||a.frReview!==undefined){
+      const toCategories=finish||a.frBack!==undefined;
+      if(a.catStock!==undefined||toCategories||a.frReview!==undefined){
         const previous=category;
-        category=a.frBack!==undefined?-1:a.frReview!==undefined?-2:Number(a.catStock);
+        category=toCategories?-1:a.frReview!==undefined?-2:Number(a.catStock);
         input.value='';filter();
-        const target=category===-1?tabs.querySelector('[data-cat-stock="'+previous+'"]')||top.querySelector('button'):results.querySelector('.fr-title');
+        const target=toCategories
+          ?tabs.querySelector('[data-cat-stock="'+previous+'"]')||tabs.querySelector('button')||top.querySelector('button')
+          :results.querySelector('.fr-title');
         target.focus({preventScroll:true});
         picker.scrollIntoView({block:'start',behavior:'instant'});return;
       }

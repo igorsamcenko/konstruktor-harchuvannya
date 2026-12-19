@@ -1020,6 +1020,55 @@ async function main(){
     assert.deepEqual(errors,[]);
     console.log('v84: touchscreen categories, stable multi-select, quantities, search, selected items and 320px passed');
 
+    const v85=await browser.newPage({viewport:{width:320,height:720},isMobile:true,hasTouch:true,colorScheme:'dark'});
+    v85.on('pageerror',e=>errors.push(e));
+    await v85.goto(url);await v85.locator('#forMe').tap();
+    for(let i=0;i<2;i++)await v85.locator('#wizardNext').tap();
+    async function returnToCategories(panel,bar){
+      const done=panel.locator('.fr-'+bar+' .fr-done');
+      assert.match(await done.innerText(),/^Готово/);
+      await done.tap();
+      assert(await panel.evaluate(el=>el.open),'Done keeps the fridge open');
+      const first=panel.locator('[data-cat-stock]').first();
+      await first.waitFor({state:'visible'});
+      const box=await first.boundingBox();
+      assert(box.y>=0&&box.y+box.height<360,'categories return to the top half of the phone screen');
+      assert.equal(await panel.locator('input').inputValue(),'');
+      assert.equal(await panel.locator('.fr-top .fr-done').innerText(),'Закрити');
+      assert(await v85.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+    for(const panel of [v85.locator('#wizardStock'),v85.locator('.dp-home')]){
+      const setup85=await panel.getAttribute('id')==='wizardStock';
+      await panel.locator('summary').tap();
+      await panel.locator('[data-cat-stock="3"]').tap();
+      if(setup85){
+        await tapStock(panel,'c01');await tapStock(panel,'c02');
+        await panel.locator('[data-chip-qty=c01]').tap();
+        await v85.locator('#stockQty input').fill('250');
+        await v85.locator('#stockQty [type=submit]').tap();
+      }else assert.match(await panel.locator('[data-chip-qty=c01]').innerText(),/250/);
+      await panel.locator('[data-stock-id]').last().scrollIntoViewIfNeeded();
+      await returnToCategories(panel,'bottom');
+      assert.equal(await panel.locator('[data-cat-stock="3"] small').innerText(),'2');
+      await panel.locator('[data-cat-stock="5"]').tap();
+      await tapStock(panel,setup85?'v01':'v02');
+      await returnToCategories(panel,'top');
+      await panel.locator('input').fill('кефір');
+      await returnToCategories(panel,'top');
+      await nav84(panel,'review');
+      assert.equal(await panel.locator('[data-stock-id]').count(),setup85?3:4);
+      await returnToCategories(panel,'bottom');
+      await panel.locator('.fr-bottom [data-fr-back]').tap();
+      assert((await panel.locator('[data-cat-stock]').first().boundingBox()).y<360,'common items also have a shortcut to categories');
+      await panel.locator('.fr-top .fr-done').tap();
+      assert(!await panel.evaluate(el=>el.open),'Close ends selection on the categories screen');
+      if(setup85)await v85.locator('#wizardNext').tap();
+    }
+    assert.deepEqual(await v85.evaluate(()=>[state.dishDraft.pantry,state.dishDraft.amounts.c01]),[['c01','c02','v01','v02'],250]);
+    assert.deepEqual(errors,[]);
+    console.log('v85: Done returns from long lists, search and review, categories stay visible, selections and amounts persist');
+
+
   } finally {
     await browser.close();
   }
