@@ -3320,7 +3320,11 @@ byId('sWeekMode').addEventListener('change', e=>{
 });
 byId('sFoodVolume').addEventListener('change', e=>{
   if(state.ui && state.ui.locked) return;
-  rebuild(()=>{state.settings.foodVolume = e.target.value==='compact' ? 'compact' : 'normal';});
+  const volume=e.target.value==='compact'?'compact':'normal';
+  if(typeof dishPlanner!=='undefined'&&dishPlanner.activeMode()){
+    state.settings.foodVolume=volume;renderAll();return;
+  }
+  rebuild(()=>{state.settings.foodVolume=volume;});
 });
 byId('sSodiumContext').addEventListener('change',e=>{
   if(state.ui && state.ui.locked) return;
@@ -4234,7 +4238,13 @@ byId('copyReport').onclick=async()=>{
   catch{field.select();byId('reportStatus').textContent=say('Скопіюйте виділений текст','Copy selected text');}
 };
 for(const key of ['quick','budget','cold','powder']){
-  byId(key).onchange=ev=>{if(!state.ui.locked)rebuild(()=>{state.settings[key]=ev.target.checked;});};
+  byId(key).onchange=ev=>{
+    if(state.ui.locked)return;
+    if(typeof dishPlanner!=='undefined'&&dishPlanner.activeMode()){
+      state.settings[key]=ev.target.checked;renderAll();return;
+    }
+    rebuild(()=>{state.settings[key]=ev.target.checked;});
+  };
 }
 byId('strict').onchange=ev=>{
   checkpoint();state.settings.strict=ev.target.checked;if(!wizard)fixExcludedInDays();renderAll();

@@ -1392,3 +1392,18 @@ body[data-personal="true"]:not([data-meal-planner="pro"]) #dpSettingsLink { disp
 }
 body.dp-sheet-open #clientNav { display:none; }
 body.dp-sheet-open #dishPlanner { z-index:80; }
+
+/* v80 — керування вподобаннями не займає місця в закритій картці. */
+.dp-edit-meal .dp-controls .btn, .dp-menu-options button, #refreshDishes {
+  min-height:44px; max-width:100%; white-space:normal; overflow-wrap:anywhere;
+}
+.dp-edit-meal button[aria-pressed=true] {
+  color:var(--accent-dark); background:var(--accent-soft); border-color:var(--accent);
+}
+.dp-menu-options [data-dp=replan], #refreshDishes { margin:.6rem 0; }
+.dp-batch-note { margin:.4rem 0; padding:.6rem .8rem; border-radius:.75rem;
+  background:var(--accent-soft); color:var(--accent-dark); font-size:.95rem; line-height:1.45; }
+@media (max-width:480px) {
+  .dp-card .dp-meal-actions { gap:4px; }
+  .dp-card .dp-meal-actions .btn { padding-inline:.32rem; }
+}

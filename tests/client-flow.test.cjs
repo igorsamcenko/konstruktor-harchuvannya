@@ -775,7 +775,53 @@ async function main(){
     assert.deepEqual(errors,[]);
     console.log('v79: meal-aware choices for treats, breakfast and lunch passed');
 
-
+    // Preferences, locked servings, diary and drinks must survive a week refresh.
+    const v80=v79;
+    await v80.evaluate(()=>{
+      window.confirm=()=>true;
+      const d=state.dishDraft.days[state.activeDay];
+      d.l.push({id:'dpcoffee',g:200,lock:false});
+      d.sw=[{id:'s01',g:15,lock:false}];
+      dishPlanner.render();
+    });
+    const control80=(dp,mid)=>v80.locator('[data-dp='+dp+'][data-mid='+mid+']').first();
+    await control80('actions','b').click();
+    await control80('favorites','b').click();
+    await control80('done','b').click();
+    await control80('actions','l').click();
+    await control80('avoid','l').click();
+    await control80('actions','d').click();
+    await control80('lock','d').check();
+    const draft80=()=>v80.evaluate(()=>state.dishDraft);
+    const i80=await v80.evaluate(()=>state.activeDay), before80=await draft80(), today80=before80.days[i80];
+    assert(before80.favorites.includes(today80.b[0].id));
+    assert(before80.avoid.includes(today80.l[0].id));
+    assert(today80.d[0].lock&&before80.eaten[i80+':b']);
+    await v80.locator('#toggleTargets').click();
+    if(!await v80.locator('#quick').isVisible())await v80.locator('#personalSettings summary').click();
+    await v80.locator('#quick').check();
+    await v80.locator('#budget').check();
+    assert.deepEqual((await draft80()).days,before80.days,'preferences wait for explicit refresh');
+    await v80.locator('#refreshDishes').click();
+    const updated80=await draft80(), kept80=updated80.days[i80];
+    assert.deepEqual(updated80.eaten,before80.eaten);
+    assert.deepEqual(kept80.b,today80.b);
+    assert.deepEqual(kept80.sw,today80.sw);
+    assert.deepEqual(kept80.d[0],today80.d[0]);
+    assert(kept80.l.some(r=>r.id==='dpcoffee'&&r.g===200)&&kept80.l.length>1,'coffee stays alongside lunch');
+    for(const d of updated80.days){
+      assert(d.b?.length&&d.l?.length&&d.d?.length,'week is filled');
+      assert(!d.l.some(r=>r.id===today80.l[0].id)&&!d.d.some(r=>r.id===today80.l[0].id),'hidden dish stays out of generated meals');
+      assert(!(d.s1||[]).some(r=>r.id==='c11'),'no potatoes in snacks');
+      assert(![...d.l,...d.d].some(r=>r.id==='dp-cottage-berry'),'sweet cottage cheese is not a main course');
+    }
+    await v80.locator('[data-dp=undo]').click();
+    assert.deepEqual((await draft80()).days,before80.days);
+    await v80.locator('.dp-menu-options').evaluate(e=>e.open=true);
+    await v80.locator('[data-dp=restore]').first().click();
+    assert.deepEqual((await draft80()).avoid,[]);
+    assert.deepEqual(errors,[]);
+    console.log('v80: preferences, explicit refresh, exclusions, drinks, diary, fixed portions and undo passed');
 
 
   } finally {
