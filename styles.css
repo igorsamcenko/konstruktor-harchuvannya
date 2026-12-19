@@ -1,6 +1,6 @@
 :root{
     color-scheme: light;
-    --tile-bg:93%; --tile-edge:76%; --tile-text:22%; --meal-base:98%; --meal-band:87%; --meal-edge:76%; --meal-text:21%;
+    --tile-bg:93%; --tile-edge:76%; --tile-text:22%; --meal-base:98%; --meal-alt:94%; --meal-band:87%; --meal-edge:76%; --meal-text:21%;
     --cold-base:#eff6ff; --cold-edge:#9cbcf5; --cold-ink:#1a479a; --cold-action:#2258bd; --cold-text:#fff;
     --page:#f5f7f4; --surface:#ffffff; --field:#fbfdfc; --track:#edf2ef;
     --ink:#13201c; --ink-2:#53615b; --muted:#66726c;
@@ -19,7 +19,7 @@
   /* темна тема: ті самі ролі, кроки підібрані під темну поверхню */
   :root[data-theme="dark"]{
     color-scheme: dark;
-    --tile-bg:24%; --tile-edge:44%; --tile-text:93%; --meal-base:12%; --meal-band:25%; --meal-edge:35%; --meal-text:88%;
+    --tile-bg:24%; --tile-edge:44%; --tile-text:93%; --meal-base:12%; --meal-alt:17%; --meal-band:25%; --meal-edge:35%; --meal-text:88%;
     --cold-base:#162744; --cold-edge:#456eb0; --cold-ink:#c6deff; --cold-action:#94c4ff; --cold-text:#0b2451;
     --page:#0e1513; --surface:#16201d; --field:#1d2925; --track:#24332e;
     --ink:#f4fbf8; --ink-2:#bfd0c9; --muted:#879991;
@@ -38,8 +38,8 @@
   @media(prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
       color-scheme: dark;
-    --tile-bg:24%; --tile-edge:44%; --tile-text:93%; --meal-base:12%; --meal-band:25%; --meal-edge:35%; --meal-text:88%;
-    --cold-base:#162744; --cold-edge:#456eb0; --cold-ink:#c6deff; --cold-action:#94c4ff; --cold-text:#0b2451;
+      --tile-bg:24%; --tile-edge:44%; --tile-text:93%; --meal-base:12%; --meal-alt:17%; --meal-band:25%; --meal-edge:35%; --meal-text:88%;
+      --cold-base:#162744; --cold-edge:#456eb0; --cold-ink:#c6deff; --cold-action:#94c4ff; --cold-text:#0b2451;
       --page:#0e1513; --surface:#16201d; --field:#1d2925; --track:#24332e;
       --ink:#f4fbf8; --ink-2:#bfd0c9; --muted:#879991;
       --hairline:#2d4039; --border:rgba(244,251,248,0.10);
@@ -1258,7 +1258,7 @@ body[data-personal="true"]:not([data-meal-planner="pro"]) #dpSettingsLink { disp
 .dp-meal-title h4 { display:flex; align-items:center; gap:.4rem; margin:0; font-size:1.05rem; line-height:1.25; color:inherit; }
 .dp-meal-kcal { font-size:.81rem; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap;
   padding:.16rem .5rem; background:hsl(var(--hue) 50% var(--meal-base)); border-radius:20px; }
-.dp-meals .dp-meal-items .dp-row:nth-child(n),.dp-meals .dp-meal-actions .dp-swap-trigger {
+.dp-meals .dp-meal-actions .dp-swap-trigger {
   background:hsl(var(--hue) 23% var(--meal-base)); border-color:hsl(var(--hue) 24% var(--meal-edge));
 }
 .dp-meals .dp-meal-actions .btn[data-dp=done][aria-pressed=false] {
@@ -1290,12 +1290,11 @@ body[data-personal="true"]:not([data-meal-planner="pro"]) #dpSettingsLink { disp
 .dp-meal-items { display:grid; gap:.42rem; margin:.55rem 0 .7rem; }
 .dp-meal-items .dp-row,
 .dp-meal-items .dp-row:first-child {
-  border:1px solid var(--frame);
-  border-color:color-mix(in srgb,var(--ink) 23%,var(--field));
-  background:var(--field);
+  border:1px solid hsl(var(--hue) 24% var(--meal-edge));
+  background:hsl(var(--hue) 23% var(--meal-base));
   border-radius:9px;
 }
-.dp-meal-items .dp-row:nth-child(even) { background:var(--track); }
+.dp-meal-items .dp-row:nth-child(even) { background:hsl(var(--hue) 28% var(--meal-alt)); }
 .dp-meal-items .dp-row:has(details[open]) {
   border-color:color-mix(in srgb,var(--meal-line) 65%,var(--field));
 }
