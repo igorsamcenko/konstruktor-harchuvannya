@@ -502,7 +502,10 @@ const dishPlanner = (() => {
       /* Опорний день повторюватиметься в ротації, тож беремо варіант без страв, тижневий ліміт яких менший за кількість повторів. */
       const repeats=[0,1,2,3,4,5,6].filter(k=>k>=di&&k%width===di%width).length;
       const fresh=viable.filter(x=>!seen.has(dayKey(x.day)));
-      return fresh.find(x=>idsOf(x.day).every(r=>!(get(r.id)?.maxPerWeek<repeats)))||fresh[0]||viable[0]||base;
+      const fits=x=>idsOf(x.day).every(r=>!(get(r.id)?.maxPerWeek<repeats));
+      // Сніданок нового опорного дня відрізняється від інших опорних, інакше в ротації вийде три однакові сніданки поспіль.
+      const others=anchors.filter((a,k)=>a&&k!==di%width), ownBreakfast=x=>others.every(a=>mealKey(a,'b')!==mealKey(x.day,'b'));
+      return fresh.find(x=>fits(x)&&ownBreakfast(x))||fresh.find(fits)||fresh[0]||viable[0]||base;
     }
     return (mode==='vary'?viable.find(x=>!seen.has(dayKey(x.day))):null)||viable[0]||base;
   }
@@ -1370,7 +1373,7 @@ const dishPlanner = (() => {
           const goal=planTargets(planned,idx,t), result=fillWeekDay(planned,idx,goal,mode,anchors,seen);
           /* Якщо реальні порції не дотягують до норми (наприклад, сніданок уже позначено з'їденим без страв),
              день доповнюємо невеликою добавкою так само, як «Баланс дня». */
-          for(let n=0;n<3&&!result.stopped&&mandatory().every(m=>rows(result.day,m.id).length||isDone(idx,m.id))&&total(result.day).k<0.92*goal.kcal;n++){
+          for(let n=0;n<4&&!result.stopped&&mandatory().every(m=>rows(result.day,m.id).length||isDone(idx,m.id))&&total(result.day).k<0.94*goal.kcal;n++){
             const [own,fresh]=topUpOptions(result.day,idx,goal), x=own||fresh;
             if(!x)break;
             result.day={...result.day};for(const e of x.entries)result.day[e.mid]=[...rows(result.day,e.mid),e.row];
