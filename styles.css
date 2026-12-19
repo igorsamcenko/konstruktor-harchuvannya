@@ -1390,3 +1390,5 @@ body[data-personal="true"]:not([data-meal-planner="pro"]) #dpSettingsLink { disp
 @media (min-width:700px){
   .dp-swap-panel.dp-sheet { left:50%; right:auto; top:50%; bottom:auto; transform:translate(-50%,-50%); width:min(560px,92vw); border-bottom:1px solid var(--frame, var(--hairline)); border-radius:18px; }
 }
+body.dp-sheet-open #clientNav { display:none; }
+body.dp-sheet-open #dishPlanner { z-index:80; }

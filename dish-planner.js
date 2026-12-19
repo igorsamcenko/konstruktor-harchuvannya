@@ -1194,6 +1194,7 @@ const dishPlanner = (() => {
         '<p class="hint">'+(!readyToBalance(day,t)?tr('Спершу складіть основні прийоми. Добір невеликих доповнень з’явиться, коли основна частина меню готова.','Plan the main meals first. Small add-ons appear once most of the day is planned.'):muted===signature?tr('Меню залишено без змін.','Menu left unchanged.'):balanceStatus({...tot,c:tot.cb},t).cls==='ok'?tr('Нічого вирівнювати не потрібно.','No adjustment needed.'):tr('Немає доречного невеликого виправлення. Перегляньте порції або доповніть порожні прийоми.','No suitable small adjustment. Review portions or fill empty meals.'))+'</p>')+'</section>':'')+
        '<details class="dp-more"><summary>'+tr('Тиждень · план / факт','Week · plan / actual')+'</summary>'+weeklyIntakeHtml()+'</details>';
     box.querySelectorAll('.dp-food-info').forEach(el=>el.addEventListener('toggle',()=>{if(el.isConnected){const key=el.dataset.dpRowKey;el.open?openFoods.add(key):openFoods.delete(key);}}));
+    document.body.classList.toggle('dp-sheet-open',!!box.querySelector('.dp-sheet'));
     box.querySelector('.dp-home')?.addEventListener('toggle',e=>{if(e.target.isConnected)stockOpen=e.target.open;});
     box.querySelector('.dp-menu-options')?.addEventListener('toggle',e=>{if(e.target.isConnected)menuOptionsOpen=e.target.open;});
     const list=shopping(), buy=list.filter(([p])=>!pantryHas(p.i)), week=can&&draft().days.some(d=>idsOf(d).length)?weekStatus(full):null;
