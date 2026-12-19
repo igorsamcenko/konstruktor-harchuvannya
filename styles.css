@@ -1407,3 +1407,23 @@ body.dp-sheet-open #dishPlanner { z-index:80; }
   .dp-card .dp-meal-actions { gap:4px; }
   .dp-card .dp-meal-actions .btn { padding-inline:.32rem; }
 }
+
+/* v81 — optional pantry on the diet page */
+#wizardStock {
+  margin:1rem 0; padding:.85rem 1rem; border:1px solid var(--frame);
+  background:var(--accent-soft); border-radius:14px; min-width:0;
+}
+#wizardStock summary { color:var(--accent-dark); cursor:pointer; font-weight:700; line-height:1.5; }
+#wizardStock [data-stock-count] { font-size:.9rem; font-weight:500; }
+#wizardStock .hint,.dp-home .hint { margin:.5rem 0; line-height:1.45; }
+#wizardStock label,.dp-home .stock-mode { display:grid; gap:.35rem; margin-top:.75rem; }
+#wizardStock input, [data-stock-mode] { font:inherit; background:var(--field); color:var(--ink); width:100%; min-width:0; max-width:100%; min-height:44px; }
+#wizardStock input[type=search] { border-radius:10px; border:1px solid var(--frame); padding:.6rem .75rem; font-size:1rem; font-weight:400; }
+#wizardStock .stock-group { margin-top:1rem; }
+#wizardStock .dp-home-choices { gap:.4rem; }
+#wizardStock .dp-home-chip { background:var(--field); border-color:var(--frame); max-width:100%; overflow-wrap:anywhere; }
+#wizardStock .dp-home-chip[aria-pressed=true] { color:var(--surface); background:var(--accent-dark); border-color:var(--accent-dark); box-shadow:none; }
+.dp-stock-warning button { display:block; margin-top:.5rem; }
+@media(min-width:760px) {
+  #wizardStock [data-stock-groups]:not([hidden]) { display:grid; grid-template-columns:1fr 1fr; column-gap:1rem; }
+}

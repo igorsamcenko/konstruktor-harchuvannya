@@ -823,6 +823,62 @@ async function main(){
     assert.deepEqual(errors,[]);
     console.log('v80: preferences, explicit refresh, exclusions, drinks, diary, fixed portions and undo passed');
 
+    const v81=await browser.newPage({viewport:{width:320,height:844}});
+    await v81.addInitScript(()=>{window.confirm=()=>true;});
+    v81.on('pageerror',e=>errors.push(e));
+    await v81.goto(url);await v81.locator('#forMe').click();
+    for(let i=0;i<2;i++)await v81.locator('#wizardNext').click();
+    const stock81=v81.locator('#wizardStock');
+    await stock81.locator('summary').click();
+    await stock81.locator('select').selectOption('only');
+    await v81.locator('#wizardNext').click();
+    assert.match(await v81.locator('#formAlert').textContent(),/Виберіть продукти/);
+    await stock81.locator('input').fill('курка');
+    await stock81.locator('[data-stock-results] [data-stock-id=p01]').click();
+    await v81.locator('#fDiet').selectOption('vegan');
+    assert.equal(await stock81.locator('[data-stock-id=p01]').count(),0,'diet takes precedence over pantry');
+    await v81.locator('#fDiet').selectOption('omnivore');
+    for(const id of ['p18','c01','v01','v02','d02','r01','c04','f02','f04','c13','r02','v08','p09','c02']){
+      await stock81.locator('[data-stock-id='+id+']').click();
+    }
+    assert(await v81.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'pantry fits 320 px');
+    await v81.locator('#wizardBack').click();
+    await v81.locator('#wizardNext').click();
+    assert.equal(await stock81.locator('select').inputValue(),'only');
+    assert.equal(await stock81.locator('[data-stock-id=p01]').getAttribute('aria-pressed'),'true');
+    await v81.locator('#wizardNext').click();
+    await v81.locator('[data-dp=week]').click();
+    assert(await v81.evaluate(()=>state.dishDraft.days.every(d=>d.b?.length&&d.l?.length&&d.d?.length)));
+    assert(await v81.locator('[data-dp-stock]').count()>0);
+    assert.equal(await v81.locator('[data-dp-stock]:not(:checked)').count(),0,'every ingredient of every meal is stocked');
+    await v81.locator('[data-dp=swap][data-mid=l]').click();
+    assert(await v81.locator('[data-dp=swap-home]').isChecked());
+    assert(!/Докупити/.test(await v81.locator('[data-swap-panel]').innerText()));
+    await v81.keyboard.press('Escape');
+    await v81.locator('#btnSaveBrowser').click();await v81.reload();
+    await v81.locator('.dp-home summary').click();
+    assert.equal(await v81.locator('.dp-home select').inputValue(),'only');
+    assert.equal(await v81.locator('[data-dp-stock]:not(:checked)').count(),0,'stock survives local save');
+    const plans81=await v81.evaluate(()=>{
+      const pantry=state.dishDraft.pantry;
+      function plan(mode,items){
+        Object.assign(state.dishDraft,{pantryMode:mode,pantry:items,days:Array.from({length:7},()=>({}))});
+        dishPlanner.initialize();dishPlanner.render();
+        return {day:state.dishDraft.days[state.activeDay],buy:document.querySelectorAll('[data-dp-stock]:not(:checked)').length};
+      }
+      return [plan('any',[]),plan('any',pantry),plan('prefer',pantry),plan('only',['v01'])];
+    });
+    assert.deepEqual(plans81[0].day,plans81[1].day,'unrestricted generation ignores inventory');
+    assert(plans81[2].buy<plans81[1].buy,'preference reduces additional purchases');
+    assert(!Object.values(plans81[3].day).flat().length,'a cucumber alone cannot become a full plan');
+    assert(await v81.locator('.dp-stock-warning').isVisible());
+    await v81.locator('[data-dp=edit-stock]').click();
+    await v81.locator('.dp-home select').selectOption('prefer');
+    await v81.locator('[data-dp=fill]').click();
+    assert(await v81.evaluate(()=>state.dishDraft.days[state.activeDay].l?.length>0));
+    assert.deepEqual(errors,[]);
+    console.log('v81: pantry search, diet, three planning modes, full week, swaps, saving and insufficient supplies passed');
+
 
   } finally {
     await browser.close();

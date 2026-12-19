@@ -3252,7 +3252,7 @@ bindProfileNumber('fWeight', 'weight', 35, 250, 70);
 bindProfileNumber('fWaist', 'waist', 50, 200, 0, true);
 byId('fMuscular').addEventListener('change', e=>{ state.profile.muscular = e.target.checked; renderAll(); });
 byId('fDiet').addEventListener('change', e=>{
-  if(wizard){state.profile.diet=e.target.value;renderExcluded();return;}
+  if(wizard){state.profile.diet=e.target.value;renderExcluded();showWizardPage();return;}
   rebuild(()=>{state.profile.diet=e.target.value;});
 });
 byId('healthScreen').addEventListener('change', e=>{
@@ -4287,6 +4287,7 @@ function beginWizard(self,fresh=false){
 }
 function showWizardPage(){
   const page=wizard.page;
+  if(typeof dishPlanner!=='undefined')dishPlanner.wizardStock(page===3&&personal&&(wizard.fresh||dishPlanner.activeMode()));
   const sections=[['basics','bmiRow'],['activity','goalBox','actNote'],['restrictions']];
   sections.forEach((ids,i)=>ids.forEach(id=>byId(id).hidden=page!==i+1));
   const labels=[say('Основні дані','Basic details'),say('Активність і ціль','Activity and goal'),say('Харчування та здоров’я','Diet and health')];
@@ -4303,6 +4304,7 @@ function finishWizard(cancel){
   }else{
     const reason=generationBlockReason();
     if(reason){byId('formAlert').textContent=reason;return;}
+    if(personal&&typeof dishPlanner!=='undefined'&&!byId('wizardStock').hidden&&!dishPlanner.validateStock())return;
     if(wizard.fresh||needsNewMenu(wizard.before)){
       if(!rebuild(()=>{}))return;
     }else{
