@@ -967,7 +967,7 @@ const dishPlanner = (() => {
         const progress=Math.min(1,(initial.k+remaining*fraction)/t.kcal);
         // Large menus have less room to make up a shortfall at dinner.
         const deficit=t.kcal>2800?Math.max(0,progress-after.k/t.kcal-.02):0;
-        const fit=score(after,t,progress)+28*deficit**2+0.045*count+repeats+0.001*(list.length-1)+
+        const fit=score(after,t,progress)+60*deficit**2+0.045*count+repeats+0.001*(list.length-1)+
           0.028*duplicates(families,dailyKeys)+(families.includes('cheese')&&dailyKeys.has('cheese') ? .10 : 0);
         const added=newKeys.length?new Set([...node.added,...newKeys]):node.added;
         // Small, bounded preference. A substantially better-balanced menu still wins.
