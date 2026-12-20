@@ -1380,8 +1380,12 @@ const dishPlanner = (() => {
       const slack=Math.max(1,Math.min(key==='cb'?12:5,goal[key]*0.05));
       allowed[key]=before[key]>=goal[key]?before[key]+1.5:goal[key]+slack;
     }
-    // Велика норма: білка можна трохи більше цілі, інакше енергію нема чим добрати (хліб, крупи, молоко теж містять білок).
-    if(t.kcal>2800&&gap>.06*t.kcal)allowed.p=Math.max(allowed.p,1.12*goal.p);
+    // Велика норма з помітним недобором: енергію добираємо звичайною їжею (хліб, крупи, картопля),
+    // а в ній теж є трохи білка й жиру. Дозволяємо їм зрости пропорційно доданій енергії, не більше.
+    if(t.kcal>2800&&gap>.06*t.kcal){
+      allowed.p=Math.max(allowed.p,1.12*goal.p,before.p+.12*gap/4);
+      allowed.f=Math.max(allowed.f,before.f+.2*gap/9);
+    }
     const within=x=>['k','p','f','cb'].every(k=>x[k]<=allowed[k]+1e-7);
     const rank=x=>{
       const d=k=>Math.max(0,goal[k]-x.tot[k])/Math.max(1,goal[k]);

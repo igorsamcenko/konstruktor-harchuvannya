@@ -31,14 +31,14 @@ vm.createContext(context);
 vm.runInContext(source, context, {filename:'dish-bundle.js'});
 const H = context.H, D = H.dishPlanner._;
 
-function week({kcal, meals=4, diet='omnivore', presets=[], sex='m', weight=85, height=180, weekMode='rot3', sweet=10, seedValue=1}){
+function week({kcal, meals=4, diet='omnivore', presets=[], sex='m', weight=85, height=180, weekMode='rot3', sweet=10, seedValue=1, powder=false, pantry=null}){
   H.state = H.DEFAULT_STATE();
   Object.assign(H.state.profile, {sex, weight, height, age:35, goal:'maintain', diet});
-  Object.assign(H.state.settings, {customTdee:kcal, meals, sweetPct:sweet, weekMode});
+  Object.assign(H.state.settings, {customTdee:kcal, meals, sweetPct:sweet, weekMode, powder});
   H.migrateSettings(); H.sanitizeProfile();
   for (const preset of presets) H.setPresetState(preset, true);
   H.setSeed(seedValue);
-  H.state.dishDraft = H.dishPlanner.sanitize({mode:'dishes', period:7});
+  H.state.dishDraft = H.dishPlanner.sanitize({mode:'dishes', period:7, ...(pantry ? {pantryMode:'only', pantry, amounts:{}} : {})});
   const targets = H.calcTargets();
   const days = D.buildDays([0,1,2,3,4,5,6], true, targets).days;
   H.state.dishDraft.days = days;
@@ -148,6 +148,54 @@ assert.equal(H.state.dishDraft.autoTreat, false, 'an explicit choice to switch t
   });
   report.liverSwaps = offered;
   assert.equal(offered, 0, 'swaps keep liver within its weekly limit');
+}
+
+// 6. Very high targets: before v90 three meals at 4000 kcal fell 8–16% short (meal and dish size caps).
+report.high = [];
+for (const profile of [{kcal:4000, meals:3}, {kcal:4500, meals:4}]) {
+  const {targets, days} = week(profile);
+  const devs = days.map(day => D.total(day).k / targets.kcal - 1);
+  const worst = Math.min(...devs);
+  report.high.push({...profile, worst:+(100 * worst).toFixed(1)});
+  assert(worst >= -0.08, 'very high targets within 8%: ' + JSON.stringify(profile) + ' ' + devs.map(d => (100 * d).toFixed(1)));
+  days.forEach((day, di) => assert.notEqual(D.dayStatus(day, di, targets).level, 'red'));
+}
+
+// 7. «Лише з наявного»: with one chicken pack before v90 dinner stayed empty and days were 30–40% short.
+report.pantryOnly = [];
+const fridge = ['p01','c01','c02','c13','v01','v02','v08','f02','p18','d02','p21','r01','r02'];
+for (const profile of [{kcal:2200, meals:3, pantry:fridge}, {kcal:2600, meals:4, pantry:fridge}]) {
+  const {targets, days} = week(profile);
+  const ratios = days.map(day => D.total(day).k / targets.kcal);
+  report.pantryOnly.push({kcal:profile.kcal, meals:profile.meals, min:+Math.min(...ratios).toFixed(3)});
+  days.forEach((day, di) => {
+    for (const m of H.getPlan().filter(m => m.id !== 'sw'))
+      assert(D.rows(day, m.id).length, 'meal ' + m.id + ' is filled from the fridge: ' + profile.kcal);
+    for (const {id} of ingredients([day])) assert(fridge.includes(id), 'only stocked food: ' + id);
+    assert.notEqual(D.dayStatus(day, di, targets).level, 'red');
+  });
+  assert(Math.min(...ratios) >= 0.85, 'stocked days reach most of the target: ' + ratios.map(r => r.toFixed(2)));
+}
+
+// 8. Vegan without soy, gluten and nuts: once pea protein is allowed it reaches the snacks.
+{
+  const {targets, days} = week({kcal:1800, meals:4, diet:'vegan', presets:['soy','gluten','nuts'], sex:'f', weight:70, height:168, powder:true});
+  const shakes = timesPerWeek(days, 'vp12');
+  const protein = days.reduce((n, day) => n + D.total(day).p, 0) / 7 / targets.prot;
+  report.veganPowder = {shakes, protein:+protein.toFixed(2)};
+  assert(shakes >= 3, 'pea protein is used after it is allowed: ' + shakes);
+  assert(protein >= 0.62, 'more plant protein with the shake: ' + protein.toFixed(2));
+}
+
+// 9. Low targets: before v90 the 1200 kcal snack came out up to 2.5 times its share.
+report.lowSnack = [];
+for (const profile of [{kcal:1200, meals:4, sex:'f', weight:55, height:160}, {kcal:1200, meals:5, sex:'f', weight:55, height:160}]) {
+  const {targets, days} = week(profile);
+  let worst = 0;
+  for (const day of days) for (const m of H.getPlan().filter(m => m.id.startsWith('s')))
+    worst = Math.max(worst, D.total({[m.id]:D.rows(day, m.id)}).k / (targets.kcal * m.share));
+  report.lowSnack.push({meals:profile.meals, worst:+worst.toFixed(2)});
+  assert(worst <= 1.8, 'snacks stay near their share at 1200 kcal: ' + worst.toFixed(2));
 }
 
 console.log(JSON.stringify(report, null, 1));
