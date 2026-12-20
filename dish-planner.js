@@ -1534,9 +1534,10 @@ const dishPlanner = (() => {
      основні прийоми доводимо до повної норми, щоб день не недобирав енергії. */
   function withTreat(day,di,full){
     if(!draft().autoTreat||rows(day,'sw').length)return day;
+    // Без відповідного смаколику (наприклад, «Лише з наявного») основні прийоми покривають усю норму.
     const option=treatChoices(day,di,full)[0];
-    if(!option)return day;
-    let next={...day,sw:option.entries};
+    let next=option?{...day,sw:option.entries}:day;
+    if(!mandatory().every(m=>rows(next,m.id).length||isDone(di,m.id)))return next;
     // Повна норма — стеля: доведений день не має її перевищувати.
     const within=x=>total(x).k<=full.kcal+1e-7;
     if(total(next).k<.95*full.kcal){const tuned=tuneServings(next,day,di,full);if(within(tuned))next=tuned;}
