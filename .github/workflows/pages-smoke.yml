@@ -33,6 +33,8 @@ jobs:
               const res=await page.goto(process.env.SITE);
               assert(res.ok(),String(res.status()));
               await page.locator("#forClient").click();
+              // v94: a new profile starts empty, so the check enters age, height and weight (owner's consent 20.12.2026).
+              for(const [id,v] of [["fAge","30"],["fHeight","168"],["fWeight","70"]]){await page.locator("#"+id).fill(v);await page.locator("#"+id).blur();}
               for(let i=0;i<3;i++)await page.locator("#wizardNext").click();
               await page.locator('#mealsWrap .meal').first().waitFor();
               await page.locator('#reviewPlan').click();
