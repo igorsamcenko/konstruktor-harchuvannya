@@ -536,8 +536,14 @@ const dishPlanner = (() => {
       const f=Math.min(2,Math.max(0.5,complete?(goal.kcal-fixedK)/freeK:ratio));
       let next=Object.fromEntries(Object.entries(day).map(([mid,list])=>[mid,
         list.map(r=>freeRow(di,mid,r)?{...r,g:scaledGrams(r,f)}:r)]));
+      // Якщо прийом із повним масштабом не вміщується (вага прийому, денні межі), беремо найбільший масштаб, що вміщується.
       for(const mid of Object.keys(next)){
-        if(!plateFits(mid,next[mid],goal)||!fitsDaily(next,mid,next[mid]))next[mid]=day[mid];
+        if(plateFits(mid,next[mid],goal)&&fitsDaily(next,mid,next[mid]))continue;
+        next[mid]=day[mid];
+        for(const s of [.8,.6,.4,.2]){
+          const k=1+(f-1)*s, list=day[mid].map(r=>freeRow(di,mid,r)?{...r,g:scaledGrams(r,k)}:r), trial={...next,[mid]:list};
+          if(plateFits(mid,list,goal)&&fitsDaily(trial,mid,list)){next[mid]=list;break;}
+        }
       }
       // Порції мають стелю. Якщо її досягнуто, повний день доповнюємо так само, як кнопка «Баланс дня».
       for(let n=0;n<4&&complete&&goal.kcal-total(next).k>0.05*goal.kcal;n++){
