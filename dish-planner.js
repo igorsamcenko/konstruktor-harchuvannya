@@ -4,7 +4,7 @@ const dishPlanner = (() => {
   const copy=value=>JSON.parse(JSON.stringify(value));
   const cleanId=x=>typeof x==='string'&&/^[\w-]{1,48}$/.test(x);
   const isGram=(n,max=1500)=>Number.isInteger(n)&&n>=1&&n<=max;
-  const blank=()=>({mode:'dishes', autoTreat:true, simpleShopping:true, pantryMode:'prefer', amounts:{}, period:7, pantry:[], recent:[], favorites:[], avoid:[], skipped:[], eaten:{}, extras:[], logWeek:null, issued:false, basis:null, days:Array.from({length:7},()=>({})), recipes:[]});
+  const blank=()=>({mode:'dishes', autoTreat:true, simpleShopping:true, pantryMode:'prefer', amounts:{}, period:1, pantry:[], recent:[], favorites:[], avoid:[], skipped:[], eaten:{}, extras:[], logWeek:null, issued:false, basis:null, days:Array.from({length:7},()=>({})), recipes:[]});
   const keys=['k','p','f','cb','fb'];
   const zero=()=>Object.fromEntries(keys.map(k=>[k,0]));
   const sum=(a,b,s=1)=>Object.fromEntries(keys.map(k=>[k,a[k]+b[k]*s]));
