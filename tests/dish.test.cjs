@@ -15,14 +15,14 @@ const exportLine = '  return {sanitize,render,activeMode,initialize,wizardStock,
 if (end < 0 || !planner.includes(exportLine))
   throw new Error('Змінилася структура app.js або dish-planner.js. Перевірте межі функцій.');
 planner = planner.replace(exportLine,
-  '  return {sanitize,setMode:mode=>{draft().mode=mode;},_:{buildDays,dayStatus,planTargets,total,get,rows,idsOf,swapOptions}};');
+  '  return {sanitize,setMode:mode=>{draft().mode=mode;},_:{buildDays,dayStatus,planTargets,total,get,rows,idsOf,swapOptions,vegGrams,qualityOf,oilyFishServings,omegaHtml}};');
 
 const source = [
   'let seed=1; Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);',
   read('food-data.js'), app.slice(0, end),
   'function pickerProductName(p){return p.n;} const isClient=()=>state.ui&&state.ui.mode==="client";',
   planner,
-  'globalThis.H={get state(){return state},set state(v){state=v},DEFAULT_STATE,migrateSettings,sanitizeProfile,calcTargets,setPresetState,prodById,getPlan,dishPlanner,setSeed:s=>{seed=s>>>0}};'
+  'globalThis.H={get state(){return state},set state(v){state=v},DEFAULT_STATE,migrateSettings,sanitizeProfile,calcTargets,setPresetState,prodById,getPlan,dishPlanner,qualityLimits,setSeed:s=>{seed=s>>>0}};'
 ].join('\n');
 const context = {console, window:{nutriLanguage:'uk'}, setTimeout, clearTimeout, alert(){}, confirm:()=>true,
   localStorage:{getItem:()=>null, setItem(){}, removeItem(){}},
@@ -31,14 +31,14 @@ vm.createContext(context);
 vm.runInContext(source, context, {filename:'dish-bundle.js'});
 const H = context.H, D = H.dishPlanner._;
 
-function week({kcal, meals=4, diet='omnivore', presets=[], sex='m', weight=85, height=180, weekMode='rot3', sweet=10, seedValue=1, powder=false, pantry=null}){
+function week({kcal, meals=4, diet='omnivore', presets=[], sex='m', weight=85, height=180, weekMode='rot3', sweet=10, seedValue=1, powder=false, pantry=null, pantryMode='only'}){
   H.state = H.DEFAULT_STATE();
   Object.assign(H.state.profile, {sex, weight, height, age:35, goal:'maintain', diet});
   Object.assign(H.state.settings, {customTdee:kcal, meals, sweetPct:sweet, weekMode, powder});
   H.migrateSettings(); H.sanitizeProfile();
   for (const preset of presets) H.setPresetState(preset, true);
   H.setSeed(seedValue);
-  H.state.dishDraft = H.dishPlanner.sanitize({mode:'dishes', period:7, ...(pantry ? {pantryMode:'only', pantry, amounts:{}} : {})});
+  H.state.dishDraft = H.dishPlanner.sanitize({mode:'dishes', period:7, ...(pantry ? {pantryMode, pantry, amounts:{}} : {})});
   const targets = H.calcTargets();
   const days = D.buildDays([0,1,2,3,4,5,6], true, targets).days;
   H.state.dishDraft.days = days;
@@ -196,6 +196,42 @@ for (const profile of [{kcal:1200, meals:4, sex:'f', weight:55, height:160}, {kc
     worst = Math.max(worst, D.total({[m.id]:D.rows(day, m.id)}).k / (targets.kcal * m.share));
   report.lowSnack.push({meals:profile.meals, worst:+worst.toFixed(2)});
   assert(worst <= 1.8, 'snacks stay near their share at 1200 kcal: ' + worst.toFixed(2));
+}
+
+// 10. Quality (v91): vegetables every day, saturated fat within 10% of energy, lunches vary.
+// Before v91 a fridge with chicken and buckwheat gave days with no vegetables and the same lunch all week.
+report.quality = [];
+for (const profile of [
+  {kcal:1800, meals:4, sex:'f', weight:70, height:168},
+  {kcal:2600, meals:4},
+  {kcal:2200, meals:3, pantry:['p01','c01'], pantryMode:'prefer'},
+  {kcal:2200, meals:3, diet:'vegetarian', sex:'f', weight:65, height:168}
+]) {
+  const {targets, days} = week(profile);
+  const limits = H.qualityLimits(targets);
+  const veg = days.map(day => D.vegGrams(D.idsOf(day)));
+  const fatty = days.filter(day => D.qualityOf(D.idsOf(day)).sf > 1.05 * limits.sf).length;
+  const lunches = {};
+  for (const day of days) { const id = D.rows(day, 'l')[0]?.id; lunches[id] = (lunches[id] || 0) + 1; }
+  const sameLunch = Math.max(...Object.values(lunches));
+  report.quality.push({kcal:profile.kcal, diet:profile.diet || 'omnivore', fridge:!!profile.pantry, minVeg:Math.round(Math.min(...veg)), fatty, sameLunch});
+  assert(veg.every(g => g >= 150), 'at least 150 g of vegetables every day: ' + veg.map(Math.round));
+  assert(fatty <= 1, 'saturated fat within 10% of energy on most days: ' + fatty);
+  assert(sameLunch <= 3, 'the same lunch at most 3 times a week: ' + JSON.stringify(lunches));
+}
+
+// 11. Omega-3 tip: shown when oily fish is planned less than twice a week, with EPA + DHA and a doctor note.
+{
+  const {days} = week({kcal:2200, meals:4});
+  assert(D.oilyFishServings() < 2);
+  const tip = D.omegaHtml();
+  assert(/EPA \+ DHA/.test(tip) && /250 мг/.test(tip) && /лікарем/.test(tip), 'omega-3 tip explains EPA + DHA and the doctor note');
+  const fish = days.map(day => ({...day, d:[{id:'p14', g:150, lock:false}]}));
+  H.state.dishDraft.days = fish;
+  assert.equal(D.omegaHtml(), '', 'no tip when oily fish is planned twice or more');
+  week({kcal:2200, meals:4, diet:'vegan'});
+  assert(/мікроводоростей/.test(D.omegaHtml()), 'vegans are pointed to algal oil');
+  report.omega = 'ok';
 }
 
 console.log(JSON.stringify(report, null, 1));

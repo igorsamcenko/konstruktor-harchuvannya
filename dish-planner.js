@@ -184,7 +184,7 @@ const dishPlanner = (() => {
         const retry=autoFill({},state.activeDay,goal);
         if(!retry.stopped||idsOf(retry.day).length>idsOf(filled.day).length)filled=retry;
       }
-      day=tuneServings(shareMainPlate(filled.day,state.activeDay,goal),{},state.activeDay,goal);
+      day=addVegetables(tuneServings(shareMainPlate(filled.day,state.activeDay,goal),{},state.activeDay,goal),state.activeDay,goal);
     }finally{relaxMeals=false;}
     draft().days[state.activeDay]=withTreat(day,state.activeDay,t);
   }
@@ -313,7 +313,9 @@ const dishPlanner = (() => {
     const rare=state.profile.diet==='omnivore'&&keys.some(k=>['vp14','vp13','vp12'].includes(k))?.045:0;
     const cost=state.settings.budget?keys.reduce((s,id)=>s+(planningStock().includes(id)?0:
       ['p03','p05','p02','p15','p23','p34','p35','f23','f04'].includes(id)?.014:.002),0):0;
-    return (liked(p.i)?-.065:draft().skipped?.includes(p.i)?.055:0)+(keys.some(liked)?-.009:0)+familiar+rare+cost+
+    // Поза сезоном продукти дорожчі й гірші на смак: невеликий штраф за кожен такий складник.
+    const offSeason=keys.reduce((n,id)=>{const q=ingredient(id)||PRODUCTS.find(x=>x.i===id);return n+(q&&!planningStock().includes(id)&&!inSeason(q)?.04:0);},0);
+    return (liked(p.i)?-.065:draft().skipped?.includes(p.i)?.055:0)+(keys.some(liked)?-.009:0)+familiar+rare+cost+offSeason+
       (state.settings.quick?activeTime(p)*.002:0);
   }
 
@@ -734,6 +736,73 @@ const dishPlanner = (() => {
     return true;
   }
   // Adjust only newly generated servings. Keep user choices, leftovers and diary intact.
+  /* Якість дня: овочі, жирна риба, насичені жири. Орієнтири, а не медичні межі. */
+  const OILY_FISH=new Set(['p13','p14','p23','p29','p38','p42','p44']);
+  function partsWithGrams(r){const x=item(r);return x?cartParts(r,x):[];}
+  // Овочі за день у грамах: овочеві складники рецептів і половина маси овочевої страви без рецепта (борщ, рагу).
+  function vegGrams(list){
+    let g=0;
+    for(const r of list){
+      const p=get(r.id);if(!p||!item(r))continue;
+      if(!p.recipe&&p.dish){if(p.c==='veg')g+=r.g*.5;continue;}
+      for(const [id,w] of partsWithGrams(r)){const q=ingredient(id)||get(id);if(q?.c==='veg'&&!q.season&&q.k<100)g+=w;}
+    }
+    return g;
+  }
+  function qualityOf(list){
+    const out={na:0,sf:0,sug:0};
+    for(const r of list){
+      const p=get(r.id);if(!p||!item(r))continue;
+      const parts=!p.recipe&&p.dish?[[p.i,r.g]]:partsWithGrams(r);
+      for(const [id,w] of parts){const q=ingredient(id)||get(id);if(!q)continue;const v=qualityNutrients(q);out.na+=v.na*w/100;out.sf+=v.sf*w/100;out.sug+=v.sug*w/100;}
+    }
+    return out;
+  }
+  // Недорогі овочі для гарніру: узимку капуста, морква, буряк, квашена капуста; влітку спершу огірок і помідор.
+  function vegetableSides(){
+    const month=new Date().getMonth()+1, winter=month>=11||month<=3;
+    const order=winter?['v03','v08','v09','v37','v01','v02','v35']:['v01','v02','v03','v08','v07','v06','v35','v39'];
+    return order.map(get).filter(p=>p&&available(p)&&!avoided(p.i)&&inBudget(p)&&stockAllows(p)&&inSeason(p));
+  }
+  /* Овочі щодня: якщо в дні менше 150 г овочів, додаємо недорогий овочевий гарнір до обіду чи вечері. */
+  function addVegetables(day,di,t){
+    const have=vegGrams(idsOf(day));
+    if(have>=150)return day;
+    const sides=vegetableSides();
+    if(!sides.length)return day;
+    const mains=getPlan().filter(m=>mainSlot(m.id)&&!isDone(di,m.id)&&rows(day,m.id).length&&!rows(day,m.id).some(r=>r.lock));
+    for(const [k,m] of mains.entries()){
+      if(vegGrams(idsOf(day))>=150)break;
+      const list=rows(day,m.id), used=new Set(idsOf(day).flatMap(r=>partsOf(get(r.id)||{i:r.id})));
+      const pool=sides.filter(p=>!used.has(p.i));
+      for(const p of [...pool.slice((di+k)%Math.max(1,pool.length)),...pool]){
+        const g=Math.min(150,Math.max(100,Math.round((150-vegGrams(idsOf(day)))/10)*10));
+        const next=[...list,{id:p.i,g,lock:false}];
+        if(!plateFits(m.id,next,t)||!fitsDaily(day,m.id,next)||!enoughStock(di,day,[{id:p.i,g}]))continue;
+        day={...day,[m.id]:next};break;
+      }
+    }
+    return day;
+  }
+  /* Омега-3: якщо жирної риби в тижні менше двох порцій, підказуємо, як вибрати добавку.
+     Орієнтир EFSA — 250 мг EPA + DHA на добу для дорослих (EFSA, 2012). */
+  function oilyFishServings(){
+    let n=0;
+    for(const day of draft().days)for(const r of idsOf(day))if(partsWithGrams(r).some(([id,g])=>OILY_FISH.has(id)&&g>=60))n++;
+    return n;
+  }
+  function omegaHtml(){
+    if(draft().days.filter(d=>idsOf(d).length).length<3||oilyFishServings()>=2)return '';
+    const noFish=state.profile.diet!=='omnivore'||(state.settings.activePresets||[]).includes('fish');
+    return '<details class="dp-more dp-omega"><summary>'+tr('Омега-3: жирної риби менше двох разів на тиждень','Omega-3: oily fish less than twice a week')+'</summary>'+
+      '<p class="hint">'+(noFish?
+        tr('Без риби омега-3 можна взяти з олії мікроводоростей.','Without fish, omega-3 can come from algal oil.'):
+        tr('Жирна риба (оселедець, скумбрія, сардини, лосось) — головне джерело омега-3. Оселедець і скумбрія зазвичай дешевші за лосось. Якщо риби мало, можна взяти добавку.',
+           'Oily fish (herring, mackerel, sardines, salmon) is the main source of omega-3. Herring and mackerel usually cost less than salmon. If you eat little fish, a supplement can help.'))+'</p>'+
+      '<p class="hint">'+tr('На етикетці дивіться суму EPA + DHA (ейкозапентаєнова й докозагексаєнова кислоти) в одній капсулі, а не напис «1000 мг риб’ячого жиру». У звичайній капсулі на 1000 мг їх близько 300 мг, у концентратах («ультра», «форте») зазвичай 500–900 мг. Орієнтир EFSA (Європейське агентство з безпеки харчових продуктів) — 250 мг EPA + DHA на добу.',
+        'On the label, check the combined EPA + DHA per capsule, not “1000 mg fish oil”. A regular 1000 mg capsule has about 300 mg, concentrates (“ultra”, “forte”) usually 500–900 mg. EFSA (European Food Safety Authority) suggests 250 mg EPA + DHA a day.')+'</p>'+
+      '<p class="hint">'+tr('Якщо приймаєте ліки, що розріджують кров, перед добавкою порадьтеся з лікарем.','If you take blood thinners, ask your doctor before taking a supplement.')+'</p></details>';
+  }
   /* «Лише з наявного»: коли для обіду чи вечері не лишилось окремої тарілки, ділимо готову тарілку
      іншого основного прийому на дві частини. Далі порції підганяються під норму в межах добових лімітів. */
   function shareMainPlate(day,di,t){
@@ -858,7 +927,11 @@ const dishPlanner = (() => {
       const fits=x=>idsOf(x.day).every(r=>cappedFoods(get(r.id),r.parts).every(q=>q.maxPerWeek>=repeats));
       // Сніданок нового опорного дня відрізняється від інших опорних, інакше в ротації вийде три однакові сніданки поспіль.
       const others=anchors.filter((a,k)=>a&&k!==di%width), ownBreakfast=x=>others.every(a=>mealKey(a,'b')!==mealKey(x.day,'b'));
-      return fresh.find(x=>balanced(x)&&fits(x)&&ownBreakfast(x))||fresh.find(x=>fits(x)&&ownBreakfast(x))||fresh.find(fits)||fresh[0]||viable[0]||base;
+      // Основна страва обіду й вечері теж інша, ніж в інших опорних днях: інакше той самий обід стоїть увесь тиждень.
+      const mainDish=(d,mid)=>rows(d,mid)[0]?.id, ownMains=x=>['l','d'].every(mid=>!mainDish(x.day,mid)||others.every(a=>mainDish(a,mid)!==mainDish(x.day,mid)));
+      return fresh.find(x=>balanced(x)&&fits(x)&&ownBreakfast(x)&&ownMains(x))||
+        candidates.find(x=>!x.stopped&&!seen.has(dayKey(x.day))&&balanced(x)&&fits(x)&&ownMains(x))||
+        fresh.find(x=>balanced(x)&&fits(x)&&ownBreakfast(x))||fresh.find(x=>fits(x)&&ownBreakfast(x))||fresh.find(fits)||fresh[0]||viable[0]||base;
     }
     if(mode==='vary'){
       const fresh=x=>!seen.has(dayKey(x.day));
@@ -954,7 +1027,7 @@ const dishPlanner = (() => {
 
   function fillVariants(day,di,t,simplify,week=null,fromStock=false){
     const plan=getPlan(), missing=plan.filter(m=>m.id!=='sw'&&!isDone(di,m.id)&&needsFood(day,m.id));
-    const initial=total(day);
+    const initial=total(day), limits=qualityLimits(t);
     if(!missing.length)return [{day,tot:initial,stopped:false}];
     const weeklyCounts=new Map();
     const countCaps=(counts,r)=>{
@@ -1005,7 +1078,14 @@ const dishPlanner = (() => {
         const families=list.map((r,i)=>meaningfulKeys(r,items[i]));
         if(families.length>1&&duplicates(families[1],new Set(families[0])))return [];
         const repeatBreakfast=streak&&mealKey({b:list},'b')===priorBreakfast;
-        const taste=(repeatBreakfast&&!week ? .27 : 0)+plateCost(kept.length?[...kept,...list]:list)+list.reduce((s,r)=>s+preference(get(r.id)),0)+
+        // Якість прийому: насичені жири й натрій не понад його частку денних орієнтирів ВООЗ,
+        // а основний прийом має щонайменше 20 г білка. Це м'які штрафи, а не заборони.
+        const plate=kept.length?[...kept,...list]:list, q=qualityOf(plate), share=Math.max(.1,m.share);
+        const over=(v,limit)=>Math.max(0,v/(limit*share)-1.1);
+        const plateP=items.reduce((n,x)=>n+x.tot.p,0)+kept.reduce((n,r)=>n+(item(r)?.tot.p||0),0);
+        const quality=.35*over(q.sf,limits.sf)+.25*over(q.na,limits.na)+.2*over(q.sug,limits.sug)+
+          (mainSlot(m.id)&&t.prot>=80&&plateP<20?.06*(20-plateP)/20:0);
+        const taste=(repeatBreakfast&&!week ? .27 : 0)+plateCost(plate)+list.reduce((s,r)=>s+preference(get(r.id)),0)+quality+
           (state.settings.foodVolume==='compact'?.045*countMass(list)/mealLimit(m.id,t):0);
         const parts=requirements(list);
         const load=mealLoad(kept.length?requirements([...kept,...list]):parts);
@@ -2106,6 +2186,7 @@ const dishPlanner = (() => {
         }
         if(!result.stopped&&goal.kcal>2800&&total(result.day).k<.94*goal.kcal)
           result.day=tuneServings(result.day,planned,idx,goal);
+        if(!result.stopped)result.day=addVegetables(result.day,idx,goal);
         }finally{relaxMeals=false;}
         d.days[idx]=result.day;
         if(!result.stopped&&mandatory().every(m=>rows(result.day,m.id).length)){
@@ -2252,6 +2333,7 @@ const dishPlanner = (() => {
       (today?statusHtml(today.level,today.issues.join('; ')):'')+
       (today&&today.level!=='green'&&['vegan','vegetarian'].includes(state.profile.diet)&&!state.settings.powder&&tot.p<0.9*t.prot?
         '<p class="hint">'+tr('Рослинного білка з цих страв не вистачає до норми. Можна дозволити гороховий протеїн у «Нормах і налаштуваннях», і він з’явиться в перекусах.','Plant dishes do not reach the protein target. You can allow pea protein in “Targets and settings” to add it to snacks.')+'</p>':'')+
+      omegaHtml()+
       '<details class="dp-more dp-full-totals"><summary><span class="dp-head-macros">'+tr('Білки ','Protein ')+Math.round(tot.p)+tr(' г · Жири ',' g · Fat ')+Math.round(tot.f)+tr(' г · Вуглеводи ',' g · Carbs ')+Math.round(tot.cb)+tr(' г',' g')+'</span></summary>'+nutrientHtml(tot,t)+'</details>'+
       '<p class="hint" role="status">'+escape(notice)+'</p>'+
       (can&&incomplete||availableUndo&&can&&!undo.mid?'<div class="dp-actions">'+(can&&incomplete?'<button type="button" class="btn primary" data-dp="fill">'+tr('Заповнити й доповнити прийоми','Fill and complete meals')+'</button>':'')+
