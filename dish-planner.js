@@ -2541,7 +2541,7 @@ const dishPlanner = (() => {
         // Після «Не пропонувати» одразу пропонуємо замінити цю страву в днях, де вона ще стоїть.
         const left=dp==='avoid'&&avoided(id)?avoidPlaces(id).length:0;
         avoidOffer=left?{store:draft(),id}:null;
-        if(left)notice=tr('Страву більше не пропонуватимемо. Вона ще є в меню: ','This dish will not be suggested again. It is still planned: ')+left+tr(' раз.',' times.');
+        if(left)notice=tr('Страву більше не пропонуватимемо. Прийомів, де вона ще стоїть: ','This dish will not be suggested again. Meals that still include it: ')+left+'.';
         rerender();
         box.querySelector(dp==='restore'?'[data-dp=replan]':'[data-dp="'+dp+'"][data-mid="'+mid+'"][data-index="'+n+'"]')?.focus();
         return;
