@@ -777,7 +777,8 @@ const dishPlanner = (() => {
     if(have>=150)return day;
     const sides=vegetableSides();
     if(!sides.length)return day;
-    const mains=getPlan().filter(m=>mainSlot(m.id)&&!isDone(di,m.id)&&rows(day,m.id).length&&!rows(day,m.id).some(r=>r.lock));
+    // У режимі «Готую на 2 порції» обід — це вчорашня вечеря, тож його не змінюємо.
+    const mains=getPlan().filter(m=>mainSlot(m.id)&&!isDone(di,m.id)&&rows(day,m.id).length&&!rows(day,m.id).some(r=>r.lock)&&!(weekMode()==='batch'&&m.id==='l'&&di>0));
     for(const [k,m] of mains.entries()){
       if(vegGrams(idsOf(day))>=150)break;
       const list=rows(day,m.id), used=new Set(idsOf(day).flatMap(r=>partsOf(get(r.id)||{i:r.id})));
