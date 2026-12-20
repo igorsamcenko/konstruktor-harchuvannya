@@ -310,7 +310,7 @@ const dishPlanner = (() => {
   function preference(p){
     const keys=partsOf(p);
     const familiar=everyday.has(p.i)?-.012:0;
-    const rare=state.profile.diet==='omnivore'&&keys.some(k=>['vp14','vp13','vp12'].includes(k))?.045:0;
+    const rare=state.profile.diet==='omnivore'&&keys.some(k=>['vp14','vp13','vp12'].includes(k))?.12:0;
     const cost=state.settings.budget?keys.reduce((s,id)=>s+(planningStock().includes(id)?0:
       ['p03','p05','p02','p15','p23','p34','p35','f23','f04'].includes(id)?.014:.002),0):0;
     // Поза сезоном продукти дорожчі й гірші на смак: невеликий штраф за кожен такий складник.
