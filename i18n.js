@@ -147,7 +147,7 @@ function core(value){
     ['Автоматичне складання призупинено.','Automatic generation is paused.'],
     ['Позначено:','Selected:'],['Потрібне індивідуальне погодження з лікарем або профільним дієтологом.','Individual review by a physician or qualified dietitian is required.'],
     ['вагітність або грудне вигодовування','pregnancy or breastfeeding'],['захворювання нирок','kidney disease'],
-    ['РХП зараз або в анамнезі','current or previous eating disorder'],['баріатрична операція','bariatric surgery'],
+    ['Розлад харчової поведінки (РХП) зараз або в анамнезі','current or previous eating disorder'],['баріатрична операція','bariatric surgery'],
     ['діабет або цукрознижувальна терапія','diabetes or glucose-lowering medication'],['препарати GLP-1','GLP-1 medication'],
     ['вік до 18 років','age under 18'],['ІМТ нижче 18,5 при цілі схуднення','BMI below 18.5 with a fat-loss goal'],
     ['Меню не генерується:','The menu cannot be generated:'],['немає дозволених продуктів у категоріях','there are no allowed foods in these categories'],

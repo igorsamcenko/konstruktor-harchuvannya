@@ -15,14 +15,14 @@ const exportLine = '  return {sanitize,render,activeMode,initialize,wizardStock,
 if (end < 0 || !planner.includes(exportLine))
   throw new Error('Змінилася структура app.js або dish-planner.js. Перевірте межі функцій.');
 planner = planner.replace(exportLine,
-  '  return {sanitize,setMode:mode=>{draft().mode=mode;},_:{buildDays,dayStatus,planTargets,total,get,rows,idsOf,swapOptions,vegGrams,qualityOf,oilyFishServings,omegaHtml}};');
+  '  return {sanitize,setMode:mode=>{draft().mode=mode;},_:{buildDays,dayStatus,planTargets,total,get,rows,idsOf,swapOptions,vegGrams,qualityOf,oilyFishServings,omegaHtml,avoidPlaces,replaceAvoided}};');
 
 const source = [
   'let seed=1; Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);',
   read('food-data.js'), app.slice(0, end),
   'function pickerProductName(p){return p.n;} const isClient=()=>state.ui&&state.ui.mode==="client";',
   planner,
-  'globalThis.H={get state(){return state},set state(v){state=v},DEFAULT_STATE,migrateSettings,sanitizeProfile,calcTargets,setPresetState,prodById,getPlan,dishPlanner,qualityLimits,setSeed:s=>{seed=s>>>0}};'
+  'globalThis.H={get state(){return state},set state(v){state=v},DEFAULT_STATE,migrateSettings,sanitizeProfile,calcTargets,setPresetState,prodById,getPlan,dishPlanner,qualityLimits,weekday,monday,setSeed:s=>{seed=s>>>0}};'
 ].join('\n');
 const context = {console, window:{nutriLanguage:'uk'}, setTimeout, clearTimeout, alert(){}, confirm:()=>true,
   localStorage:{getItem:()=>null, setItem(){}, removeItem(){}},
@@ -233,6 +233,38 @@ for (const profile of [
   week({kcal:2200, meals:4, diet:'vegan'});
   assert(/мікроводоростей/.test(D.omegaHtml()), 'vegans are pointed to algal oil');
   report.omega = 'ok';
+}
+
+// 12. Convenience (v92).
+{
+  const {targets, days} = week({kcal:2400, meals:4});
+  // The week runs from today: a weekday that has passed without a diary entry is next week's day.
+  const slot = context.window.dishSlotDay;
+  const today = H.monday() + H.weekday();
+  for (let di = 0; di < 7; di++) {
+    const d = slot(di);
+    assert(d >= today && d < today + 7, 'day '+di+' falls within the next seven days');
+  }
+  // Swap offers up to five options, and real alternatives come before the same dish with a side.
+  const plan = H.getPlan().filter(m => m.id !== 'sw');
+  let most = 0;
+  days.forEach((day, di) => plan.forEach(m => {
+    const options = D.swapOptions(day, m, di, targets);
+    assert(options.length <= 5, 'no more than five swap options');
+    most = Math.max(most, options.length);
+  }));
+  assert(most >= 4, 'swap sheet offers more than three options: '+most);
+  // «Не пропонувати» then «Замінити в усіх днях» removes the dish from every open meal.
+  const count = id => H.state.dishDraft.days.flatMap(day => Object.values(day).flat()).filter(r => r.id === id).length;
+  const ids = H.state.dishDraft.days.flatMap(day => ['l','d'].flatMap(mid => (day[mid] || []).map(r => r.id)));
+  const id = ids.sort((a, b) => ids.filter(x => x === b).length - ids.filter(x => x === a).length)[0];
+  const before = count(id);
+  H.state.dishDraft.avoid.push(id);
+  assert.equal(D.avoidPlaces(id).length > 0, true);
+  D.replaceAvoided(id);
+  report.avoidReplace = {id, before, after:count(id), most};
+  assert(count(id) < before, 'the avoided dish is replaced');
+  assert.equal(count(id), 0, 'the avoided dish is replaced in every open meal');
 }
 
 console.log(JSON.stringify(report, null, 1));

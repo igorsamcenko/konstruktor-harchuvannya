@@ -568,7 +568,7 @@ function selectList(cat, keepId){
 const HEALTH_LABELS = {
   pregnancy:'вагітність або грудне вигодовування',
   kidney:'захворювання нирок',
-  eatingDisorder:'РХП зараз або в анамнезі',
+  eatingDisorder:'Розлад харчової поведінки (РХП) зараз або в анамнезі',
   bariatric:'баріатрична операція',
   diabetes:'діабет або цукрознижувальна терапія',
   glp1:'препарати GLP-1'
@@ -2327,8 +2327,12 @@ function renderSafety(t){
 }
 
 function renderDayTabs(){
-  byId('dayTabs').innerHTML = DAY_SHORT.map((d,i)=>
-    `<button type="button" data-d="${i}" class="${i===state.activeDay?'on':''}">${d}</button>`).join('');
+  /* У режимі «Для себе» тиждень іде від сьогодні: під днем, що вже минув, стоїть дата наступного тижня. */
+  const slot = typeof window.dishSlotDay==='function' ? window.dishSlotDay : ()=>null;
+  byId('dayTabs').innerHTML = DAY_SHORT.map((d,i)=>{
+    const day=slot(i), date=day==null?'':new Date(day*86400000).getUTCDate();
+    return `<button type="button" data-d="${i}" class="${i===state.activeDay?'on':''}"${date?` data-date="${date}"`:''}>${d}</button>`;
+  }).join('');
 }
 
 function macroRow(kind,name,colorVar,got,target,unit,plain,t,tot){
@@ -2911,8 +2915,15 @@ function renderExcluded(){
     const p = prodById(id); if(!p) return '';
     return `<span>${escHtml(p.n)}<button data-i="${escHtml(id)}" title="Повернути продукт">✕</button></span>`;
   }).join('');
+  const diet=state.profile.diet||'omnivore';
   for(const b of byId('exPresets').querySelectorAll('.preset')){
-    b.classList.toggle('on', state.settings.activePresets.includes(b.dataset.set));
+    /* «Вегетаріанське» в цих кнопках і «Тип харчування» — один вибір. */
+    const byDiet=b.dataset.set==='vegetarian'&&diet!=='omnivore';
+    b.classList.toggle('on', byDiet||state.settings.activePresets.includes(b.dataset.set));
+    if(b.dataset.set==='vegetarian'){
+      b.disabled=diet==='vegan';
+      b.title=diet==='vegan'?say('Задано типом харчування «Веганське»','Set by diet type “Vegan”'):say('Те саме, що «Тип харчування: Вегетаріанське»','Same as diet type “Vegetarian”');
+    }
   }
 }
 /* виключені продукти в уже зібраному меню замінюємо на дозволені */
@@ -3094,7 +3105,7 @@ function syncFormFromState(){
   pr.lifestyle = setSelectNum('fLifestyle', pr.lifestyle);
   pr.training  = setSelectNum('fTraining',  pr.training);
   for(const b of byId('fSex').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v===pr.sex);
-  for(const b of byId('fGoal').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v===pr.goal);
+  for(const b of byId('fGoal').querySelectorAll('button')){ b.classList.toggle('on', b.dataset.v===pr.goal); b.setAttribute('aria-pressed', String(b.dataset.v===pr.goal)); }
   for(const b of byId('sMeals').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v===String(s.meals));
   byId('sLossRate').value = s.lossRate; byId('sLossRateOut').textContent = numR(s.lossRate);
   byId('sGainRate').value = s.gainRate; byId('sGainRateOut').textContent = numR(s.gainRate);
@@ -3251,10 +3262,7 @@ bindProfileNumber('fHeight', 'height', 120, 220, 168);
 bindProfileNumber('fWeight', 'weight', 35, 250, 70);
 bindProfileNumber('fWaist', 'waist', 50, 200, 0, true);
 byId('fMuscular').addEventListener('change', e=>{ state.profile.muscular = e.target.checked; renderAll(); });
-byId('fDiet').addEventListener('change', e=>{
-  if(wizard){state.profile.diet=e.target.value;renderExcluded();showWizardPage();return;}
-  rebuild(()=>{state.profile.diet=e.target.value;});
-});
+byId('fDiet').addEventListener('change', e=>setDiet(e.target.value));
 byId('healthScreen').addEventListener('change', e=>{
   const el=e.target.closest('[data-health]'); if(!el) return;
   state.profile.health = state.profile.health || {};
@@ -3267,8 +3275,8 @@ byId('fTraining').addEventListener('change', e=>{ state.profile.training = +e.ta
 bindSeg('fSex', v=>{ state.profile.sex = v; renderAll(); });
 byId('fGoal').addEventListener('click', e=>{
   const b = e.target.closest('.goal'); if(!b) return;
-  for(const x of byId('fGoal').querySelectorAll('.goal')) x.classList.remove('on');
-  b.classList.add('on');
+  for(const x of byId('fGoal').querySelectorAll('.goal')){ x.classList.remove('on'); x.setAttribute('aria-pressed','false'); }
+  b.classList.add('on'); b.setAttribute('aria-pressed','true');
   if(state.profile.goal!==b.dataset.v){state.settings.offset=0;state.settings.correction=null;clearUndo();}
   state.profile.goal = b.dataset.v; renderAll();
 });
@@ -3392,8 +3400,21 @@ byId('wAdaptive').addEventListener('click', e=>{
 });
 
 /* ---- виключення ---- */
+function setDiet(value){
+  if(wizard){state.profile.diet=value;byId('fDiet').value=value;renderExcluded();showWizardPage();return;}
+  rebuild(()=>{state.profile.diet=value;});
+}
 byId('exPresets').addEventListener('click', e=>{
-  const btn = e.target.closest('.preset'); if(!btn) return;
+  const btn = e.target.closest('.preset'); if(!btn||btn.disabled) return;
+  if(btn.dataset.set==='vegetarian'){
+    const diet=state.profile.diet||'omnivore';
+    if(diet==='vegan') return;
+    if(diet==='vegetarian'){
+      if(state.settings.activePresets?.includes('vegetarian')){migrateExclusionState();setPresetState('vegetarian',false);}
+      setDiet('omnivore');return;
+    }
+    if(!state.settings.activePresets?.includes('vegetarian')){setDiet('vegetarian');return;}
+  }
   toggleExcludedPreset(btn.dataset.set);
 });
 byId('exSearch').addEventListener('input', e=>{

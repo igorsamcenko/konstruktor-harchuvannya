@@ -7,7 +7,7 @@ Object.assign(window.NUTRI_EN,{
   "Позначте стани, за яких автоматичний раціон потребує погодження з лікарем або профільним дієтологом.":"Select any condition that requires the generated plan to be reviewed by a physician or qualified dietitian.",
   "Вагітність або грудне вигодовування":"Pregnancy or breastfeeding",
   "Захворювання нирок":"Kidney disease",
-  "РХП зараз або в анамнезі":"Current or previous eating disorder",
+  "Розлад харчової поведінки (РХП) зараз або в анамнезі":"Current or previous eating disorder",
   "Баріатрична операція":"Bariatric surgery",
   "Діабет або цукрознижувальна терапія":"Diabetes or glucose-lowering medication",
   "Препарати GLP-1":"GLP-1 medication",
