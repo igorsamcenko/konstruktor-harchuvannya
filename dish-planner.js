@@ -177,7 +177,15 @@ const dishPlanner = (() => {
     draft().stockChanged=false;
     if(draft().period>1&&draft().days.every(d=>!idsOf(d).length)){buildDays(scope(),false,t);return;}
     const goal=planTargets({},state.activeDay,t);
-    const day=tuneServings(shareMainPlate(autoFill({},state.activeDay,goal).day,state.activeDay,goal),{},state.activeDay,goal);
+    let filled=autoFill({},state.activeDay,goal), day;
+    try{
+      if(filled.stopped&&onlyHome()){
+        relaxMeals=true;
+        const retry=autoFill({},state.activeDay,goal);
+        if(!retry.stopped||idsOf(retry.day).length>idsOf(filled.day).length)filled=retry;
+      }
+      day=tuneServings(shareMainPlate(filled.day,state.activeDay,goal),{},state.activeDay,goal);
+    }finally{relaxMeals=false;}
     draft().days[state.activeDay]=withTreat(day,state.activeDay,t);
   }
   function inactiveMeals(next){
@@ -363,9 +371,10 @@ const dishPlanner = (() => {
     }
     return totals;
   }
-  /* «Лише з наявного»: вибір продуктів обмежений, тож той самий продукт може бути ще в одному прийомі
-     замість порожньої вечері. Добова межа в грамах не змінюється. */
-  const mealsAllowed=rule=>rule.meals+(onlyHome()&&rule.meals?1:0);
+  /* «Лише з наявного»: якщо інакше прийом лишається порожнім, той самий продукт може бути ще в одному прийомі.
+     Це вмикається лише на час складання такого дня. Добова межа в грамах не змінюється. */
+  let relaxMeals=false;
+  const mealsAllowed=rule=>rule.meals+(relaxMeals&&rule.meals?1:0);
   function fitsDay(other,meal){
     for(const [rule,g] of meal){
       const used=other.get(rule);
@@ -377,10 +386,11 @@ const dishPlanner = (() => {
   function varietyIssues(day){
     const issues=[];
     for(const [rule,{g,n}] of dailyLoad(day)){
-      if(g<=rule.limit+1e-6&&n<=mealsAllowed(rule))continue;
+      const allowed=rule.meals+(onlyHome()&&rule.meals?1:0);
+      if(g<=rule.limit+1e-6&&n<=allowed)continue;
       const label=rule.product?name(rule.product):tr(rule.uk,rule.en);
       const amount=rule===varietyRules.get('p18')?fmtN(g/55)+tr(' шт.',' eggs'):Math.round(g)+tr(' г',' g');
-      issues.push(label+' · '+amount+tr(' за день',' today')+(n>mealsAllowed(rule)?tr(' у ',' in ')+n+tr(' прийомах',' meals'):''));
+      issues.push(label+' · '+amount+tr(' за день',' today')+(n>allowed?tr(' у ',' in ')+n+tr(' прийомах',' meals'):''));
     }
     return issues;
   }
@@ -429,7 +439,8 @@ const dishPlanner = (() => {
   function recommendedGrams(p,kcal,mid,t){
     const v=item({id:p.i,g:100})?.tot.k||0;
     if(!v)return 0;
-    const lo=p.dish?100:rawBounds(p)[0];
+    // На низькій нормі перекус малий: порція страви може бути від 50 г (пів канапки), інакше перекус удвічі більший за свою частку.
+    const lo=p.dish?(mid?.startsWith('s')&&t?.kcal<1600?50:100):rawBounds(p)[0];
     const hi=p.c==='veg'&&!p.dish?Math.min(suggestedCap(p),p.i==='v08'?120:180):servingLimit(p,mid,t);
     let g=Math.min(hi,cap(p,Math.max(lo,Math.round((100*kcal/v)/5)*5)));
     if(p.i==='dp-eggs-whole')g=55*Math.min(3,Math.max(1,Math.round(g/55)));
@@ -440,8 +451,9 @@ const dishPlanner = (() => {
   function score(a,t,fill=1){
     const goal=target(t);
     const dd=(key,min,max)=>{const q=a[key]-goal[key]*fill; return (q<min?q-min:q>max?q-max:0)/Math.max(1,goal[key]);};
-    // Мінімум жирів, як і інші цілі, рахуємо пропорційно вже складеній частині дня.
-    const fatFloor=Math.max((t.fatMin||0)*fill,0.2*a.k/9)*0.95;
+    // У веганському меню білок найдефіцитніший, тож мінімум жирів рахуємо пропорційно вже складеній частині дня,
+    // щоб знежирені білкові страви (бобові, гороховий протеїн) не програвали на початку дня.
+    const fatFloor=Math.max((t.fatMin||0)*(state.profile.diet==='vegan'?fill:1),0.2*a.k/9)*0.95;
     return 11*dd('k',-0.04*t.kcal,0.04*t.kcal)**2
       +5*dd('p',-0.05*t.prot,Math.max(0,(2.2*(t.calcW||0)-t.prot)*fill))**2
       +3*(Math.max(0,fatFloor-a.f,a.f-0.35*a.k/9)/Math.max(1,t.fat))**2
@@ -1382,8 +1394,8 @@ const dishPlanner = (() => {
     }
     // Автоматичне складання великої норми з помітним недобором: енергію добираємо звичайною їжею (хліб, крупи,
     // картопля), а в ній теж є трохи білка й жиру. Дозволяємо їм зрости пропорційно доданій енергії, не більше.
-    // Перегляд «Доповнити» для людини лишається суворим.
-    if(automatic&&t.kcal>2800&&gap>.06*t.kcal){
+    // Те саме для «Лише з наявного», де вибір продуктів малий. Перегляд «Доповнити» для людини лишається суворим.
+    if(automatic&&(t.kcal>2800||onlyHome())&&gap>.06*t.kcal){
       allowed.p=Math.max(allowed.p,1.12*goal.p,before.p+.12*gap/4);
       allowed.f=Math.max(allowed.f,before.f+.2*gap/9);
     }
@@ -2073,10 +2085,17 @@ const dishPlanner = (() => {
         const planned=d.days[idx];
         if(idsOf(planned).some(r=>!item(r))){incomplete++;continue;}
         const goal=planTargets(planned,idx,t);
-        const result=indices.length===1?autoFill(planned,idx,goal):fillWeekDay(planned,idx,goal,mode,anchors,seen);
+        const fill=()=>indices.length===1?autoFill(planned,idx,goal):fillWeekDay(planned,idx,goal,mode,anchors,seen);
+        let result=fill();
+        try{
         if(result.stopped&&onlyHome()){
-          result.day=shareMainPlate(result.day,idx,goal);
-          if(getPlan().every(m=>m.id==='sw'||rows(result.day,m.id).length||isDone(idx,m.id)))result.stopped=false;
+          relaxMeals=true;
+          const retry=fill(), filled=x=>getPlan().filter(m=>rows(x.day,m.id).length).length;
+          if(!retry.stopped||filled(retry)>filled(result))result=retry;
+          if(result.stopped){
+            result.day=shareMainPlate(result.day,idx,goal);
+            if(getPlan().every(m=>m.id==='sw'||rows(result.day,m.id).length||isDone(idx,m.id)))result.stopped=false;
+          }
         }
         if(!result.stopped)result.day=tuneServings(result.day,planned,idx,goal);
         for(let n=0;n<4&&!result.stopped&&mandatory().every(m=>rows(result.day,m.id).length||isDone(idx,m.id))&&total(result.day).k<0.94*goal.kcal;n++){
@@ -2087,6 +2106,7 @@ const dishPlanner = (() => {
         }
         if(!result.stopped&&goal.kcal>2800&&total(result.day).k<.94*goal.kcal)
           result.day=tuneServings(result.day,planned,idx,goal);
+        }finally{relaxMeals=false;}
         d.days[idx]=result.day;
         if(!result.stopped&&mandatory().every(m=>rows(result.day,m.id).length)){
           seen.add(dayKey(result.day));anchors[idx]=result.day;
