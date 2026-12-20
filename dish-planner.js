@@ -4,7 +4,7 @@ const dishPlanner = (() => {
   const copy=value=>JSON.parse(JSON.stringify(value));
   const cleanId=x=>typeof x==='string'&&/^[\w-]{1,48}$/.test(x);
   const isGram=(n,max=1500)=>Number.isInteger(n)&&n>=1&&n<=max;
-  const blank=()=>({mode:'dishes', simpleShopping:true, pantryMode:'prefer', amounts:{}, period:1, pantry:[], recent:[], favorites:[], avoid:[], skipped:[], eaten:{}, extras:[], logWeek:null, issued:false, basis:null, days:Array.from({length:7},()=>({})), recipes:[]});
+  const blank=()=>({mode:'dishes', autoTreat:false, simpleShopping:true, pantryMode:'prefer', amounts:{}, period:1, pantry:[], recent:[], favorites:[], avoid:[], skipped:[], eaten:{}, extras:[], logWeek:null, issued:false, basis:null, days:Array.from({length:7},()=>({})), recipes:[]});
   const keys=['k','p','f','cb','fb'];
   const zero=()=>Object.fromEntries(keys.map(k=>[k,0]));
   const sum=(a,b,s=1)=>Object.fromEntries(keys.map(k=>[k,a[k]+b[k]*s]));
@@ -93,6 +93,7 @@ const dishPlanner = (() => {
     if(!raw||typeof raw!=='object')return out;
     if(['auto','dishes','pro'].includes(raw.mode))out.mode=raw.mode;
     out.simpleShopping=raw.simpleShopping!==false;
+    out.autoTreat=raw.autoTreat===true;
     out.stockChanged=raw.stockChanged===true;
     if(Object.hasOwn(pantryModes,raw.pantryMode))out.pantryMode=raw.pantryMode;
     if(Array.isArray(raw.pantry))out.pantry=[...new Set(raw.pantry.filter(cleanId))].slice(0,1000);
@@ -175,7 +176,8 @@ const dishPlanner = (() => {
     draft().stockChanged=false;
     if(draft().period>1&&draft().days.every(d=>!idsOf(d).length)){buildDays(scope(),false,t);return;}
     const goal=planTargets({},state.activeDay,t);
-    draft().days[state.activeDay]=tuneServings(autoFill({},state.activeDay,goal).day,{},state.activeDay,goal);
+    const day=tuneServings(autoFill({},state.activeDay,goal).day,{},state.activeDay,goal);
+    draft().days[state.activeDay]=withTreat(day,state.activeDay,t);
   }
   function inactiveMeals(next){
     if(!canEdit())return [];
@@ -265,7 +267,7 @@ const dishPlanner = (() => {
     return mainSlot(mid)&&!p.brk&&p.meal!=='s'&&p.meal!=='b'&&!sweetDishes.has(p.i)&&!sweetMain(p);
   }
   function autoFoods(mid){
-    if(mid==='sw')return PRODUCTS.filter(p=>p.c==='sweet'&&!p.manualOnly&&p.core&&available(p)&&!avoided(p.i)&&stockAllows(p));
+    if(mid==='sw')return []; // Portions for treats are chosen separately, after the main meals.
     const pool=catalog().filter(p=>fitsMeal(p,mid));
     if(!state.settings.quick)return pool;
     const fast=pool.filter(p=>activeTime(p)<=15);
@@ -724,7 +726,9 @@ const dishPlanner = (() => {
         for(const [i,r] of list.entries()){
           if(!freeRow(di,mid,r))continue;
           const p=get(r.id),before=item(r).tot;
-          if(!before.k||!p.recipe||p.i==='dp-eggs-whole')continue;
+          // A large menu may have room for a larger fruit portion, even at the recipe caps.
+          const growFruit=t.kcal>2800&&gap>0&&p.c==='fruit'&&!p.u&&p.k<=150;
+          if(!before.k||(!p.recipe&&!growFruit)||p.i==='dp-eggs-whole')continue;
           const hi=Math.min(servingLimit(p,mid,t),mealLimit(mid,t)-countMass(list)+r.g);
           const g=5*Math.round(Math.max(100,Math.min(hi,r.g*(1+gap/before.k)))/5);
           if(g===r.g||g>hi||g<100)continue;
@@ -1028,7 +1032,7 @@ const dishPlanner = (() => {
     };
     for(const mid of mealIds())for(const [n,r] of rows(day,mid).entries()){
       const x=item(r);
-      if(!x||r.lock)continue;
+      if(!x||r.lock||mid==='sw')continue;
       for(const amount of [-0.25,-0.15,0.15,0.25]){
         const g=Math.min(suggestedCap(x.p),cap(x.p,Math.max(rawBounds(x.p)[0],Math.round(r.g*(1+amount)/5)*5)));
         if(g!==r.g&&(x.p.i!=='dp-eggs-whole'||g%55===0))tryChange(0,mid,n,[{...r,g}],tr('Змінити порцію: ','Adjust serving: ')+proposalLabel({...r,g},x.p));
@@ -1163,6 +1167,7 @@ const dishPlanner = (() => {
   }
   const gramsHtml=(p,g)=>fmtN(g)+' '+unit(p)+basis(p);
   const houseUnit=p=>{
+    if((p?.c==='sweet'||dessertDairy.has(p?.i))&&p.u&&p.un==='шт.')return {g:p.u,label:tr('шт.','pcs'),input:tr('Штуки','Pieces')};
     if(p?.i==='dp-eggs-whole'||p?.i==='p18')return {g:55,label:tr('шт.','pcs'),input:tr('Штуки','Pieces')};
     if(p?.u&&p.un==='скиб.')return {g:p.u,label:tr('скиб.','slices'),input:tr('Скибки','Slices')};
     if(p?.ml){const g=p.recipe?.yieldG||({'dpcoffee':200,'dptea':200,'d01':250}[p.i]??250);
@@ -1478,10 +1483,80 @@ const dishPlanner = (() => {
   const homeShort=['p01','p18','c01','c11','c04','c02','c13','v01','v02','v08','r01','f02','p09','vp07','d05'];
   const swapKey=(di,day,t,mid)=>JSON.stringify([modalKey(di,day,t,mid),draft().pantry,
     draft().days, state.settings.quick,state.settings.budget,state.settings.cold,isDone(di,mid)]);
-  const maySwap=(di,day,mid)=>canEdit()&&mid!=='sw'&&rows(day,mid).length>0&&!isDone(di,mid)&&
-    rows(day,mid).some(r=>!r.lock);
+  // A suggestion is not part of the plan or shopping list until accepted.
+  // Only standalone desserts (no toppings, energy drinks or cooking ingredients).
+  const dessertCaps={
+    s01:35,s02:35,s03:66,s04:50,s05:50,s07:35,s08:54,s09:120,s10:80,s11:100,
+    s12:35,s13:45,s16:45,s20:60,s21:50,s22:60,s23:42,s24:40,s31:70,s36:70,
+    s43:44,s47:60,s48:35,s50:35,d13:150,d23:200,d24:150
+  };
+  function treatRoom(day,full){
+    const kept=rows(day,'sw').filter(r=>r.lock);
+    const base={...day,sw:kept};
+    const room=Math.min(full.kcal*treatShare()-mealEnergy(base,'sw').k,full.kcal-total(base).k);
+    return {base,room:Math.max(0,Math.floor(room+1e-7))};
+  }
+  function treatChoices(day,di,full,home=onlyHome()){
+    if(!treatShare()||isDone(di,'sw')||!mandatory().every(m=>rows(day,m.id).length||isDone(di,m.id)))return [];
+    const {base,room}=treatRoom(day,full);
+    if(!room||base.sw.length>=14||idsOf(base).some(r=>!item(r)))return [];
+    const reserved=weeklyCart(di,base), used=new Set(rows(day,'sw').map(r=>r.id));
+    const stockFirst=home||pantryMode()==='prefer', options=[];
+    const repeats=new Map();
+    draft().days.forEach((d,i)=>{
+      if(i!==di)for(const r of rows(d,'sw'))repeats.set(r.id,(repeats.get(r.id)||0)+1);
+    });
+    for(const p of PRODUCTS){
+      const id=p.i, fruit=p.c==='fruit'&&p.k<=150;
+      if(!fruit&&!Object.hasOwn(dessertCaps,id))continue;
+      if(used.has(id)||p.manualOnly||p.recipe||p.ml||!p.k||!available(p)||!fitsMeal(p,'sw')||!limitAllows(p,di,base))continue;
+      const left=Math.max(0,capacity(id)-(reserved.get(id)||0));
+      const [min,max]=rawBounds(p), step=p.u&&(p.iw||p.un==='шт.')?p.u:5;
+      const cap=Math.min(max,dessertCaps[id]??180,room*100/p.k);
+      const portion=limit=>Math.floor((limit+1e-7)/step)*step;
+      const stocked=portion(Math.min(cap,left));
+      const g=stockFirst&&stocked>=min?stocked:portion(cap);
+      if(g<min||!isGram(g)||home&&g>left)continue;
+      const row={id,g,lock:false}, next={...base,sw:[...base.sw,row]};
+      if(!fitsDaily(next,'sw',next.sw))continue;
+      const kcal=p.k*g/100, after=total(next), atHome=g<=left;
+      const rank=(stockFirst&&!atHome?5:0)+(fruit&&!liked(id)?2:0)+(repeats.get(id)||0)*.45+
+        (liked(id)?-.65:0)+Math.abs(room-kcal)/room+.25*score(after,full);
+      options.push({rank,entries:[row],title:name(p),after,kcal:Math.round(kcal),missing:atHome?[]:[id],
+        serving:portionExact(p,g),tag:atHome?'home':''});
+    }
+    options.sort((a,b)=>a.rank-b.rank);
+    return options;
+  }
+  function withTreat(day,di,full){
+    if(!draft().autoTreat||rows(day,'sw').length)return day;
+    const option=treatChoices(day,di,full)[0];
+    return option?{...day,sw:option.entries}:day;
+  }
+  function treatPreview(option,day,full){
+    const {room}=treatRoom(day,full);
+    if(!option){
+      const msg=!mandatory().every(m=>rows(day,m.id).length)?tr('Спочатку заповніть основні прийоми їжі.','Complete the main meals first.'):
+        !room?tr('Вільних калорій на смаколик немає.','No calories left for a treat.'):
+        onlyHome()?tr('Немає відповідної порції в холодильнику.','No suitable serving in your fridge.'):
+        tr('Немає відповідної порції в межах залишку.','No serving fits the remaining calories.');
+      return '<p class="hint">'+msg+'</p>';
+    }
+    return '<div class="dp-treat-preview"><small>'+tr('Пропозиція · до ','Suggestion · up to ')+room+tr(' ккал',' kcal')+'</small>'+
+      '<strong>'+escape(option.title)+'</strong><span>'+escape(option.serving)+' · '+option.kcal+tr(' ккал',' kcal')+
+      (!option.missing.length?tr(' · є вдома',' · at home'):'')+'</span></div>';
+  }
+
+
+  const maySwap=(di,day,mid)=>canEdit()&&!isDone(di,mid)&&
+    (rows(day,mid).some(r=>!r.lock)||(mid==='sw'&&!rows(day,mid).length&&treatShare()>0));
   function swapOptions(day,m,di,t,onlyHome=false){
     if(!m||!maySwap(di,day,m.id))return [];
+    if(m.id==='sw'){
+      const full=calcTargets(), choices=treatChoices(day,di,full,onlyHome);
+      const shown=!rows(day,'sw').length?treatChoices(day,di,full)[0]?.entries[0].id:null;
+      return choices.filter(x=>x.entries[0].id!==shown).slice(0,3);
+    }
     const mid=m.id,list=rows(day,mid),fixed=list.filter(r=>r.lock);
     if(fixed.some(r=>!item(r)))return [];
     const unchanged={...day,[mid]:fixed}, rest=total(unchanged), prev=total(day), full=calcTargets();
@@ -1568,21 +1643,21 @@ const dishPlanner = (() => {
   function swapHtml(day,m,di,t){
     if(swap?.store!==draft()||swap.mid!==m.id||swap.key!==swapKey(di,day,t,m.id)||!maySwap(di,day,m.id))return '';
     const a=swap.options,n=swap.selected, x=a[n];
-    const label=escape(mealLabel(m));
+    const label=escape(mealLabel(m)), adding=m.id==='sw'&&!rows(day,'sw').length;
     return '<div class="dp-sheet-backdrop" data-dp="swap-dismiss" data-mid="'+m.id+'" aria-hidden="true"></div>'+
       '<div class="dp-swap-panel dp-sheet" data-swap-panel="'+m.id+'" role="dialog" aria-modal="true" aria-labelledby="dp-sheet-title-'+m.id+'">'+
-      '<div class="dp-sheet-head"><b id="dp-sheet-title-'+m.id+'">'+tr('Замінити: ','Swap: ')+label+'</b><button type="button" class="dp-sheet-close" data-dp="swap-dismiss" data-mid="'+m.id+'" aria-label="'+tr('Закрити','Close')+'">✕</button></div>'+
+      '<div class="dp-sheet-head"><b id="dp-sheet-title-'+m.id+'">'+(m.id==='sw'?tr('Інший смаколик','Choose another treat'):tr('Замінити: ','Swap: ')+label)+'</b><button type="button" class="dp-sheet-close" data-dp="swap-dismiss" data-mid="'+m.id+'" aria-label="'+tr('Закрити','Close')+'">✕</button></div>'+
       '<label class="dp-swap-filter"><input type="checkbox" data-dp="swap-home" data-mid="'+m.id+'" '+(swap.only?'checked':'')+(onlyHome()?' disabled':'')+'> '+tr('Лише з того, що є','Only what I have')+'</label>'+
       (a.length?'<div class="dp-swap-options">'+a.map((o,i)=>(o.tag==='warn'&&a[i-1]?.tag!=='warn'?'<p class="hint dp-swap-warn-head">'+tr('Інші варіанти погіршують баланс дня:','Other options make the day less balanced:')+'</p>':'')+
         '<button type="button" class="dp-swap-option" data-dp="swap-preview" data-mid="'+m.id+'" data-index="'+i+'" data-level="'+o.level+'" aria-pressed="'+(i===n)+'">'+
         (o.tag&&o.tag!=='warn'?'<em class="dp-swap-tag">'+tr(...{best:['Найкращий баланс','Best balance'],home:['Є вдома','At home'],quick:['Найшвидше','Quickest']}[o.tag])+'</em>':'')+
-        '<strong>'+escape(o.title)+'</strong><small>'+o.kcal+tr(' ккал · ≈',' kcal · ≈')+o.minutes+tr(' хв роботи',' min hands-on')+'</small>'+(o.tag==='warn'?'<small class="dp-swap-warn">'+tr('Потребує перевірки: ','Needs review: ')+escape(o.issues.join('; '))+'</small>':'')+'<small>'+
-        (o.missing.length?tr('Докупити: ','To buy: ')+escape(o.missing.map(id=>name(ingredient(id)||get(id))).join(', ')):tr('Є вдома · без покупок','At home · no shopping'))+'</small></button>').join('')+'</div>':
+        '<strong>'+escape(o.title)+'</strong><small>'+(o.serving?escape(o.serving)+' · '+o.kcal+tr(' ккал',' kcal'):o.kcal+tr(' ккал · ≈',' kcal · ≈')+o.minutes+tr(' хв роботи',' min hands-on'))+'</small>'+(o.tag==='warn'?'<small class="dp-swap-warn">'+tr('Потребує перевірки: ','Needs review: ')+escape(o.issues.join('; '))+'</small>':'')+'<small>'+
+        (o.missing.length?o.serving?tr('Потрібно докупити','Purchase needed'):tr('Докупити: ','To buy: ')+escape(o.missing.map(id=>name(ingredient(id)||get(id))).join(', ')):tr('Є вдома · без покупок','At home · no shopping'))+'</small></button>').join('')+'</div>':
         '<p class="hint">'+(swap.only?tr('З позначених запасів немає збалансованої заміни. Перевірте розділ «Що є вдома».','No balanced swap from marked stock. Check “What I have at home”.'):tr('Не знайшлося доречної заміни без погіршення балансу. Порції залишилися як є.','No suitable swap without worsening balance. Servings are unchanged.'))+'</p>')+
       (x?'<div class="dp-swap-preview" aria-live="polite"><div class="dp-mini-plate" aria-hidden="true"></div><div><b>'+tr('Нова порція','New serving')+'</b><ul>'+
         x.entries.map(r=>'<li><span>'+escape(name(get(r.id)))+'</span><strong>'+portionExact(get(r.id),r.g)+'</strong></li>').join('')+'</ul>'+
-        '<p class="hint">'+tr('За день після заміни: ','Day after swap: ')+swapSummary(x)+'</p></div></div>':'')+
-      '<div class="dp-actions">'+(x?'<button type="button" class="btn primary" data-dp="swap-apply" data-mid="'+m.id+'">'+tr('Підтвердити заміну','Confirm swap')+'</button>':'')+
+        '<p class="hint">'+(adding?tr('За день із десертом · ','Day with treat · '):tr('За день після заміни: ','Day after swap: '))+swapSummary(x)+'</p></div></div>':'')+
+      '<div class="dp-actions">'+(x?'<button type="button" class="btn primary" data-dp="swap-apply" data-mid="'+m.id+'">'+(adding?tr('Додати в меню','Add to plan'):tr('Підтвердити заміну','Confirm swap'))+'</button>':'')+
       '<button type="button" class="btn" data-dp="swap-close" data-mid="'+m.id+'">'+tr('Залишити як є','Keep current meal')+'</button></div></div>';
   }
   const pantryModes={
@@ -1849,7 +1924,7 @@ const dishPlanner = (() => {
 
   function planKey(t){
     return JSON.stringify([draft().days,draft().eaten,draft().pantry,draft().amounts,draft().pantryMode,draft().period,
-      draft().simpleShopping,draft().favorites,draft().avoid,draft().recipes,state.activeDay,state.settings,state.profile.diet,t.kcal,t.prot,t.fat,t.carb]);
+      draft().simpleShopping,draft().autoTreat,draft().favorites,draft().avoid,draft().recipes,state.activeDay,state.settings,state.profile.diet,t.kcal,t.prot,t.fat,t.carb]);
   }
   function makeOffer(t){
     const d=draft(), indices=scope(), original=d.days, previous=d.pantryMode, supplies=d.pantry;
@@ -1928,12 +2003,16 @@ const dishPlanner = (() => {
           result.day={...result.day};
           for(const e of x.entries)result.day[e.mid]=[...rows(result.day,e.mid),e.row];
         }
+        if(!result.stopped&&goal.kcal>2800&&total(result.day).k<.94*goal.kcal)
+          result.day=tuneServings(result.day,planned,idx,goal);
         d.days[idx]=result.day;
         if(!result.stopped&&mandatory().every(m=>rows(result.day,m.id).length)){
           seen.add(dayKey(result.day));anchors[idx]=result.day;
         }
         if(result.stopped)incomplete++;
       }
+      // Allocate optional treats only after reserving ingredients for every main meal.
+      for(const idx of indices)d.days[idx]=withTreat(d.days[idx],idx,t);
       return {days:d.days,incomplete,distinct:seen.size};
     }catch(err){d.days=original;throw err;}
   }
@@ -2082,10 +2161,12 @@ const dishPlanner = (() => {
         const title=escape(window.nutriLanguage==='en'?(window.NUTRI_EN?.[m.name]||m.name):m.name);
         const heading='<header class="dp-meal-title"><h4>'+mealIcon(m.id)+title+'</h4>'+
           (rs.length?'<span class="dp-meal-kcal">'+Math.round(mealEnergy(day,m.id).k)+tr(' ккал',' kcal')+'</span>':'')+'</header>';
+        const treat=m.id==='sw'&&editable, preview=treat&&!rs.length?treatChoices(day,di,full)[0]:null;
         const actions='<div class="dp-actions dp-meal-actions">'+
+          (preview?'<button class="btn" type="button" data-dp="treat-add" data-mid="sw" data-id="'+preview.entries[0].id+'" data-g="'+preview.entries[0].g+'">'+tr('Додати','Add')+'</button>':'')+
           (rs.some(r=>item(r))?'<button class="btn" type="button" data-dp="done" data-mid="'+m.id+'" aria-pressed="'+isDone(di,m.id)+'">'+(isDone(di,m.id)?tr('✓ З’їдено','✓ Eaten'):tr('З’їдено','Mark eaten'))+'</button>':'')+
-          (maySwap(di,day,m.id)?'<button class="btn dp-swap-trigger" type="button" data-dp="swap" data-mid="'+m.id+'" aria-expanded="'+(swap?.mid===m.id&&swap.store===draft()&&swap.key===swapKey(di,day,t,m.id))+'">'+tr('⇄ Замінити','⇄ Swap')+'</button>':'')+
-           (editable?'<button class="btn" type="button" data-dp="pick" data-mid="'+m.id+'">'+tr('+ Додати','+ Add')+'</button>':'')+
+          ((rs.length||preview)&&maySwap(di,day,m.id)?'<button class="btn dp-swap-trigger" type="button" data-dp="swap" data-mid="'+m.id+'" aria-expanded="'+(swap?.mid===m.id&&swap.store===draft()&&swap.key===swapKey(di,day,t,m.id))+'">'+tr('⇄ Замінити','⇄ Swap')+'</button>':'')+
+           (editable?'<button class="btn" type="button" data-dp="pick" data-mid="'+m.id+'">'+(preview?tr('Вручну','Manual'):tr('+ Додати','+ Add'))+'</button>':'')+
           (editable&&rs.length?'<button class="btn dp-ellipsis" type="button" data-dp="actions" data-mid="'+m.id+'" aria-label="'+tr('Керування порціями: ','Manage servings: ')+title+'" aria-expanded="'+openMeals.has(m.id)+'" aria-controls="dp-controls-'+m.id+'">⋯</button>':'')+'</div>';
         const menu=rs.map((r,n)=>{
           const x=item(r),p=get(r.id),key=m.id+':'+n;
@@ -2106,8 +2187,8 @@ const dishPlanner = (() => {
               '<button class="btn" type="button" data-dp="remove" '+attr+(r.lock?'disabled':'')+'>'+tr('Видалити','Remove')+'</button></div></div>';
           }).join('')+'</div>':'';
         const note=availableUndo&&can&&undo.mid===m.id&&undo.di===di?'<p class="dp-card-note" aria-live="polite">'+escape(cardNote)+' · <button type="button" class="dp-link" data-dp="undo">'+tr('Скасувати','Undo')+'</button></p>':'';
-        return '<section class="dp-card" data-dp-card="'+m.id+'">'+heading+note+(m.id==='d'?batchNote(day,di):'')+'<div class="dp-meal-items">'+(menu||'<p class="hint">'+
-          (m.id==='sw'?tr('Необов’язково','Optional')+(t.reserve?tr(' · до ',' · up to ')+t.reserve+tr(' ккал',' kcal'):''):tr('Нічого не додано','Nothing added'))+'</p>')+'</div>'+
+        return '<section class="dp-card" data-dp-card="'+m.id+'">'+heading+note+(m.id==='d'?batchNote(day,di):'')+'<div class="dp-meal-items">'+(menu||(treat?treatPreview(preview,day,full):'<p class="hint">'+tr('Нічого не додано','Nothing added')+'</p>'))+'</div>'+
+          (treat?'<label class="dp-treat-auto"><input type="checkbox" data-dp="auto-treat" data-mid="sw" '+(draft().autoTreat?'checked':'')+'> '+tr('Додавати автоматично','Add automatically')+'</label>':'')+
           (editable||rs.some(r=>item(r))?actions:'')+swapHtml(day,m,di,t)+controls+
           (editable?completionHtml(day,m,di,t):'')+'</section>';
       }).join('')+'</div>')+
@@ -2227,6 +2308,13 @@ const dishPlanner = (() => {
         box.querySelector(dp==='restore'?'[data-dp=replan]':'[data-dp="'+dp+'"][data-mid="'+mid+'"][data-index="'+n+'"]')?.focus();
         return;
       }
+      if(dp==='treat-add'){
+        if(mid!=='sw'||rows(day,mid).length)return;
+        const option=treatChoices(day,di,calcTargets())[0], row=option?.entries[0];
+        if(!row||row.id!==b.dataset.id||row.g!==Number(b.dataset.g)){render();return;}
+        editDay({...day,sw:option.entries},tr('Смаколик додано','Treat added'),'sw');
+        box.querySelector('[data-dp=swap][data-mid=sw]')?.focus({preventScroll:true});return;
+      }
       if(dp==='edit-stock'){
         const panel=box.querySelector('.dp-home');panel.open=true;
         panel.querySelector('select').focus({preventScroll:true});panel.scrollIntoView({block:'start'});return;
@@ -2238,11 +2326,12 @@ const dishPlanner = (() => {
         if(dp==='swap-apply'){
           const opt=valid&&swap.options[swap.selected];if(!opt)return;
           const fixed=rows(day,mid).filter(r=>r.lock);
+          if(mid==='sw'&&!treatChoices(day,di,calcTargets(),swap.only).some(x=>x.entries[0].id===opt.entries[0].id&&x.entries[0].g===opt.entries[0].g))return;
           if(!opt.entries.every(r=>item(r)&&limitAllows(get(r.id),di,{...day,[mid]:fixed})))return;
           const prior=draft().skipped;
           const removed=rows(day,mid).filter(r=>!r.lock&&get(r.id)?.recipe&&!opt.entries.some(x=>x.id===r.id)).map(r=>r.id);
           draft().skipped=[...new Set([...removed,...prior])].slice(0,8);
-          swap=null;editDay({...day,[mid]:[...fixed,...opt.entries]},mealLabel(getPlan().find(x=>x.id===mid))+tr(' замінено',' swapped'),mid);
+          swap=null;editDay({...day,[mid]:[...fixed,...opt.entries]},!rows(day,mid).length?tr('Смаколик додано','Treat added'):mealLabel(m)+tr(' замінено',' swapped'),mid);
           undo.skipped=prior;
           box.querySelector('[data-dp=swap][data-mid="'+mid+'"]')?.focus();return;
         }
@@ -2305,6 +2394,7 @@ const dishPlanner = (() => {
       if(dp==='fill'){
         if(idsOf(day).some(r=>!item(r))){notice=tr('Спершу замініть недоступні позиції.','Replace unavailable items first.');render();return;}
         const result=autoFill(day,di,planTargets(day,di,calcTargets()));
+        result.day=withTreat(result.day,di,calcTargets());
         const msg=result.stopped?tr('Деякі заплановані прийоми залишились порожніми: не вистачає енергії або сумісних страв.','Some meals stay empty: insufficient energy room or compatible dishes.'):
           JSON.stringify(result.day)===JSON.stringify(day)?tr('Не знайдено доречного доповнення.','No suitable addition found.'):tr('Меню доповнено. Уже внесені порції не змінено.','Empty meals filled. Your choices are unchanged.');
         if(JSON.stringify(result.day)!==JSON.stringify(day))editDay(result.day,msg);
@@ -2344,6 +2434,13 @@ const dishPlanner = (() => {
         box.querySelector('[data-dp=week-mode]')?.focus();return;
       }
       const b=e.target.closest('input[data-dp]');if(!b||!canEdit()||planBlock()||isDone(state.activeDay,b.dataset.mid))return;
+      if(b.dataset.dp==='auto-treat'){
+        draft().autoTreat=b.checked;offer=null;
+        const di=state.activeDay, day=draft().days[di], updated=withTreat(day,di,calcTargets());
+        if(day!==updated)editDay(updated,tr('Смаколик додано','Treat added'),'sw');
+        else rerender();
+        box.querySelector('[data-dp=auto-treat]')?.focus({preventScroll:true});return;
+      }
       if(b.dataset.dp==='swap-home'){
         const di=state.activeDay, day=draft().days[di], mid=b.dataset.mid,m=getPlan().find(x=>x.id===mid);
         if(!m||!maySwap(di,day,mid))return;

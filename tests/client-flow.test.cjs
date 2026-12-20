@@ -1128,6 +1128,92 @@ async function main(){
     assert.deepEqual(errors,[]);
     console.log('v86: daily portions, recipe yields, scarce stock, manual plans, fridge and meal colors passed');
 
+    const v87=await browser.newPage({viewport:{width:320,height:720},hasTouch:true,isMobile:true});
+    v87.on('pageerror',e=>errors.push(e));
+    await v87.goto(url);
+    await v87.locator('#forMe').tap();
+    for(let i=0;i<3;i++)await v87.locator('#wizardNext').tap();
+    const card87=v87.locator('[data-dp-card=sw]'), option87=card87.locator('[data-dp=treat-add]');
+    const state87=()=>v87.evaluate(()=>{
+      const di=state.activeDay, day=state.dishDraft.days[di], {sw,...main}=day;
+      return {main,sw:sw||[],k:dishPlanner.diary()[di].plan.k,full:calcTargets().kcal,auto:state.dishDraft.autoTreat};
+    });
+    const base87=await state87();
+    assert.deepEqual(base87.sw,[]);
+    assert.equal(base87.auto,false);
+    assert(await option87.isVisible());
+    assert(await v87.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    const initial87=await option87.getAttribute('data-id');
+    await option87.tap();
+    const added87=await state87();
+    assert.equal(added87.sw[0].id,initial87);
+    assert.deepEqual(added87.main,base87.main);
+    assert(added87.k>base87.k&&added87.k<=base87.full&&added87.k-base87.k<=base87.full*.1);
+    await card87.locator('[data-dp=swap]').tap();
+    const sheet87=card87.locator('[data-swap-panel=sw]');
+    assert(await sheet87.isVisible());
+    await sheet87.locator('[data-dp=swap-preview]').first().tap();
+    await sheet87.locator('[data-dp=swap-apply]').tap();
+    const swapped87=await state87();
+    assert.notEqual(swapped87.sw[0].id,initial87);
+    assert.deepEqual(swapped87.main,base87.main);
+    assert(swapped87.k<=swapped87.full&&swapped87.k-base87.k<=base87.full*.1);
+    await card87.locator('[data-dp=undo]').tap();
+    assert.deepEqual((await state87()).sw,added87.sw);
+    await card87.locator('[data-dp=done]').tap();
+    assert.equal(await card87.locator('[data-dp=swap]').count(),0);
+    await card87.locator('[data-dp=done]').tap();
+    await v87.evaluate(()=>{
+      state.dishDraft.days[state.activeDay].sw=[];
+      Object.assign(state.dishDraft,{pantryMode:'only',pantry:['s08'],amounts:{s08:19}});
+      dishPlanner.render();
+    });
+    assert.equal(await option87.getAttribute('data-id'),'s08');
+    assert.equal(await option87.getAttribute('data-g'),'18','whole cookie within stock');
+    await v87.evaluate(()=>{state.dishDraft.amounts.s08=17;dishPlanner.render();});
+    assert.equal(await option87.count(),0);
+    await v87.evaluate(()=>{
+      state.dishDraft.amounts.s08=54;
+      state.settings.activePresets=['gluten'];syncExcludedSettings();clearExclusionCache();dishPlanner.render();
+    });
+    assert.equal(await option87.count(),0,'allergens override stocked desserts');
+    await v87.evaluate(()=>{
+      state.settings.activePresets=[];syncExcludedSettings();clearExclusionCache();
+      Object.assign(state.dishDraft,{pantryMode:'prefer',pantry:[],amounts:{}});
+      dishPlanner.render();
+    });
+    await card87.locator('[data-dp=auto-treat]').tap();
+    const auto87=await state87();
+    assert(auto87.auto&&auto87.sw.length===1);
+    v87.once('dialog',dialog=>dialog.accept());
+    await v87.locator('#btnSaveBrowser').tap();
+    await v87.reload();
+    assert((await state87()).auto);
+    assert.deepEqual((await state87()).sw,auto87.sw);
+    await v87.locator('[data-dp=week]').tap();
+    const week87=await v87.evaluate(()=>{
+      const full=calcTargets().kcal, days=state.dishDraft.days;
+      return days.map((day,i)=>{
+        const kcal=(day.sw||[]).reduce((a,r)=>a+r.g*prodById(r.id).k/100,0);
+        return {id:day.sw?.[0]?.id,kcal,total:dishPlanner.diary()[i].plan.k,full};
+      });
+    });
+    assert(week87.filter(d=>d.id).length>=5&&new Set(week87.map(d=>d.id).filter(Boolean)).size>=3,JSON.stringify(week87));
+    assert(week87.every(d=>!d.id||d.kcal<=d.full*.1&&d.total<=d.full+.00001));
+    await v87.evaluate(()=>{
+      const d=state.dishDraft.days[state.activeDay];d.sw[0].lock=true;dishPlanner.render();
+    });
+    assert.equal(await card87.locator('[data-dp=swap]').count(),0);
+    await v87.evaluate(()=>{
+      const d=state.dishDraft.days[state.activeDay];d.sw=[];
+      d.b=[{id:'c13',g:1200}];dishPlanner.render();
+    });
+    assert.equal(await option87.count(),0,'no dessert over the full daily target');
+    await v87.evaluate(()=>{state.settings.sweetPct=0;dishPlanner.render();});
+    assert.equal(await card87.count(),0);
+    assert.deepEqual(errors,[]);
+    console.log('v87: treat preview, swap, undo, stock, allergies, auto-fill, weekly variety, calorie caps, locks and zero share passed');
+
   } finally {
     await browser.close();
   }
