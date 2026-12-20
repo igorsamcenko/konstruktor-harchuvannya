@@ -5,6 +5,9 @@ const { join } = require('node:path');
 const { chromium } = require('playwright');
 
 const root = join(__dirname, '..');
+// Since v89 the treat is added automatically. Scenarios written for the treat reserve
+// (main meals at 100 - share %) switch it off before the first menu is built (owner's OK, 20.12.2026).
+const manualTreat = page => page.evaluate(()=>{state.dishDraft=dishPlanner.sanitize({...(state.dishDraft||{}),autoTreat:false});});
 const types = { html:'text/html', js:'text/javascript', css:'text/css', png:'image/png', jpg:'image/jpeg', webp:'image/webp', webmanifest:'application/manifest+json' };
 const server = createServer(async (req,res)=>{
   const name = new URL(req.url,'http://localhost').pathname.slice(1) || 'index.html';
@@ -402,7 +405,7 @@ async function main(){
 
     const b68=await browser.newPage({viewport:{width:320,height:800}});
     b68.on('pageerror',e=>errors.push(e));
-    await b68.goto(url);await b68.locator('#forMe').click();
+    await b68.goto(url);await b68.locator('#forMe').click();await manualTreat(b68);
     for(let i=0;i<3;i++)await b68.locator('#wizardNext').click();
     await b68.evaluate(()=>{
       state.dishDraft.days=Array.from({length:7},()=>({}));
@@ -521,7 +524,7 @@ async function main(){
       Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.buyText=text;}}});
     });
     await weekly.goto(url);
-    await weekly.locator('#forMe').click();
+    await weekly.locator('#forMe').click();await manualTreat(weekly);
     for(let i=0;i<3;i++)await weekly.locator('#wizardNext').click();
     const weeks={};
     for(const mode of ['rot2','rot3','vary','batch']){
@@ -580,7 +583,7 @@ async function main(){
     const v73=await browser.newPage({viewport:{width:390,height:844}});
     v73.on('pageerror',e=>errors.push(e));
     await v73.addInitScript(()=>{window.confirm=()=>true;});
-    await v73.goto(url);await v73.locator('#forMe').click();
+    await v73.goto(url);await v73.locator('#forMe').click();await manualTreat(v73);
     for(let i=0;i<3;i++)await v73.locator('#wizardNext').click();
     await v73.locator('[data-dp=week]').click();
     assert.equal(await v73.locator('.dp-retarget').count(),0,'no recalculation offer while targets are unchanged');
@@ -619,6 +622,16 @@ async function main(){
       assert(d.plan.every(k=>Math.abs(k/(d.full*(1-d.p/100))-1)<0.085),d.p+'% treat: main meals leave the treat share free: '+d.plan.map(Math.round));
     }
     assert(Math.max(...dessert73[2].plan)<Math.min(...dessert73[0].plan),'a larger treat share lowers the main meals');
+    const auto73=await v73.evaluate(()=>{
+      Object.assign(state.dishDraft,{autoTreat:true});state.settings.sweetPct=10;
+      state.dishDraft.days=Array.from({length:7},()=>({}));dishPlanner.render();
+      document.querySelector('[data-dp=week]').click();
+      return {full:calcTargets().kcal,plan:dishPlanner.diary().map(d=>d.plan.k),sw:state.dishDraft.days.map(d=>(d.sw||[]).length),
+        level:document.querySelector('.dp-day-intro .dp-status').dataset.level};
+    });
+    assert(auto73.sw.filter(Boolean).length>=5,'automatic treats fill most days: '+auto73.sw);
+    assert(auto73.plan.every(k=>k<=auto73.full+1e-5&&k>=0.9*auto73.full),'with automatic treats days cover the full target: '+auto73.plan.map(Math.round));
+    assert.notEqual(auto73.level,'red');
     assert(await v73.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors,[]);
     console.log('v73: target change recalculation offer, kept diary, undo, menu status, client-link block and treat reserve passed');
@@ -663,7 +676,7 @@ async function main(){
 
     const v76=await browser.newPage({viewport:{width:390,height:844}});
     v76.on('pageerror',e=>errors.push(e));
-    await v76.goto(url);await v76.locator('#forMe').click();
+    await v76.goto(url);await v76.locator('#forMe').click();await manualTreat(v76);
     for(let i=0;i<3;i++)await v76.locator('#wizardNext').click();
     const layout76=await v76.evaluate(()=>{
       const y=sel=>{const e=document.querySelector(sel);if(!e)return null;const r=e.getBoundingClientRect();return e.offsetParent===null&&getComputedStyle(e).position!=='fixed'?'hidden':[Math.round(r.top+scrollY),Math.round(r.height)];};
@@ -737,7 +750,7 @@ async function main(){
     for(const [label,setup] of Object.entries(scenarios78)){
       const page=await browser.newPage({viewport:{width:390,height:844}});
       page.on('pageerror',e=>errors.push(e));
-      await page.goto(url);await page.locator('#forMe').click();
+      await page.goto(url);await page.locator('#forMe').click();await manualTreat(page);
       await page.evaluate(code=>{(0,eval)(code);syncExcludedSettings();clearExclusionCache();},setup);
       for(let i=0;i<3;i++)await page.locator('#wizardNext').click();
       await page.locator('[data-dp=week]').click();
@@ -1138,6 +1151,11 @@ async function main(){
       const di=state.activeDay, day=state.dishDraft.days[di], {sw,...main}=day;
       return {main,sw:sw||[],k:dishPlanner.diary()[di].plan.k,full:calcTargets().kcal,auto:state.dishDraft.autoTreat};
     });
+    const default87=await state87();
+    assert.equal(default87.auto,true,'treats are added automatically by default');
+    assert.equal(default87.sw.length,1,'the first menu already has a treat');
+    assert(default87.k<=default87.full+1e-5&&default87.k>=0.9*default87.full,'the first day covers the full target: '+default87.k);
+    await v87.evaluate(()=>{state.dishDraft.autoTreat=false;state.dishDraft.days[state.activeDay]={};dishPlanner.initialize();dishPlanner.render();});
     const base87=await state87();
     assert.deepEqual(base87.sw,[]);
     assert.equal(base87.auto,false);

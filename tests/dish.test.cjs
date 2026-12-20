@@ -117,7 +117,22 @@ for (const profile of [
   assert(worst <= 0.08, 'every day within ±8% of the plan: ' + JSON.stringify(profile) + ' ' + devs.map(d => (100 * d).toFixed(1)));
 }
 
-// 4. A swap never brings a second liver dish into the same week.
+// 4. Automatic treats (default since v89): the day covers the full target and never exceeds it.
+report.autoTreat = [];
+for (const profile of [{kcal:1800, sex:'f', weight:70, height:168}, {kcal:2600}]) {
+  const {targets, days} = week(profile);
+  assert.equal(H.state.dishDraft.autoTreat, true, 'treats are automatic by default');
+  const withTreat = days.filter(day => D.rows(day, 'sw').length).length;
+  const ratios = days.map(day => D.total(day).k / targets.kcal);
+  report.autoTreat.push({...profile, withTreat, min:+ratios.reduce((a, b) => Math.min(a, b)).toFixed(3), max:+ratios.reduce((a, b) => Math.max(a, b)).toFixed(3)});
+  assert(withTreat >= 5, 'most days get a treat: ' + withTreat);
+  assert(ratios.every(r => r <= 1 + 1e-7 && r >= 0.92), 'days cover the full target without exceeding it: ' + ratios.map(r => r.toFixed(3)));
+  days.forEach((day, di) => assert.notEqual(D.dayStatus(day, di, targets).level, 'red'));
+}
+H.state.dishDraft = H.dishPlanner.sanitize({autoTreat:false});
+assert.equal(H.state.dishDraft.autoTreat, false, 'an explicit choice to switch treats off is kept');
+
+// 5. A swap never brings a second liver dish into the same week.
 {
   const {targets, days} = week({kcal:3000, meals:3, presets:['gluten','egg']});
   const plan = H.getPlan();

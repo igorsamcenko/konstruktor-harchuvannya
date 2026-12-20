@@ -4,7 +4,7 @@ const dishPlanner = (() => {
   const copy=value=>JSON.parse(JSON.stringify(value));
   const cleanId=x=>typeof x==='string'&&/^[\w-]{1,48}$/.test(x);
   const isGram=(n,max=1500)=>Number.isInteger(n)&&n>=1&&n<=max;
-  const blank=()=>({mode:'dishes', autoTreat:false, simpleShopping:true, pantryMode:'prefer', amounts:{}, period:1, pantry:[], recent:[], favorites:[], avoid:[], skipped:[], eaten:{}, extras:[], logWeek:null, issued:false, basis:null, days:Array.from({length:7},()=>({})), recipes:[]});
+  const blank=()=>({mode:'dishes', autoTreat:true, simpleShopping:true, pantryMode:'prefer', amounts:{}, period:1, pantry:[], recent:[], favorites:[], avoid:[], skipped:[], eaten:{}, extras:[], logWeek:null, issued:false, basis:null, days:Array.from({length:7},()=>({})), recipes:[]});
   const keys=['k','p','f','cb','fb'];
   const zero=()=>Object.fromEntries(keys.map(k=>[k,0]));
   const sum=(a,b,s=1)=>Object.fromEntries(keys.map(k=>[k,a[k]+b[k]*s]));
@@ -93,7 +93,8 @@ const dishPlanner = (() => {
     if(!raw||typeof raw!=='object')return out;
     if(['auto','dishes','pro'].includes(raw.mode))out.mode=raw.mode;
     out.simpleShopping=raw.simpleShopping!==false;
-    out.autoTreat=raw.autoTreat===true;
+    // Since v89 the treat is added by default; an explicit «off» stays off.
+    out.autoTreat=raw.autoTreat!==false;
     out.stockChanged=raw.stockChanged===true;
     if(Object.hasOwn(pantryModes,raw.pantryMode))out.pantryMode=raw.pantryMode;
     if(Array.isArray(raw.pantry))out.pantry=[...new Set(raw.pantry.filter(cleanId))].slice(0,1000);
@@ -529,7 +530,8 @@ const dishPlanner = (() => {
   }
   /* Стан меню: зелений — готове, жовтий — потребує перевірки, червоний — неповне. */
   function dayStatus(day,di,full){
-    const t=planTargets(day,di,full), issues=[];let level='green';
+    // З автосмаколиком стан рахуємо від повної норми: «Готове» означає, що день її покриває.
+    const t=draft().autoTreat?full:planTargets(day,di,full), issues=[];let level='green';
     const raise=l=>{if(l==='red'||level==='green')level=l;};
     const plan=getPlan().filter(m=>m.id!=='sw');
     const empty=plan.filter(m=>!rows(day,m.id).length&&!isDone(di,m.id));
@@ -1528,10 +1530,24 @@ const dishPlanner = (() => {
     options.sort((a,b)=>a.rank-b.rank);
     return options;
   }
+  /* Смаколик додаємо автоматично. Якщо його порція менша за резерв (стелі десертів),
+     основні прийоми доводимо до повної норми, щоб день не недобирав енергії. */
   function withTreat(day,di,full){
     if(!draft().autoTreat||rows(day,'sw').length)return day;
     const option=treatChoices(day,di,full)[0];
-    return option?{...day,sw:option.entries}:day;
+    if(!option)return day;
+    let next={...day,sw:option.entries};
+    // Повна норма — стеля: доведений день не має її перевищувати.
+    const within=x=>total(x).k<=full.kcal+1e-7;
+    if(total(next).k<.95*full.kcal){const tuned=tuneServings(next,day,di,full);if(within(tuned))next=tuned;}
+    for(let n=0;n<4&&total(next).k<.94*full.kcal;n++){
+      const [own,fresh]=topUpOptions(next,di,full,true), x=own||fresh;
+      if(!x)break;
+      const added={...next};for(const e of x.entries)added[e.mid]=[...rows(added,e.mid),e.row];
+      if(!within(added))break;
+      next=added;
+    }
+    return next;
   }
   function treatPreview(option,day,full){
     const {room}=treatRoom(day,full);
