@@ -389,8 +389,8 @@ const dishPlanner = (() => {
   const autoCaps={p15:150,'dp-cheese-sandwich':150,'dp-sausage-sandwich':160,'dp-ham-sandwich':210,'dp-salmon-sandwich':160,'dp-brynza-sandwich':190,d08:60,d09:50,'dp-eggs-whole':165,f13:40,c13:105,c25:105,c26:105,f03:15,f27:15,f01:15,f02:15,p18:165,r02:150,d01:300,d02:250,d03:250,p20:200,p21:200,vp07:200,vp09:200};
 
   const MAIN_MASS=650;
-  /* Для дуже високої норми (набір маси, великі навантаження) основний прийом може бути більшим, але не понад 900 г. */
-  const mainMass=t=>Math.round(Math.max(MAIN_MASS,Math.min(900,(t?.kcal||0)*0.25)));
+  /* Для дуже високої норми (набір маси, великі навантаження) основний прийом може бути більшим, але не понад 1100 г. */
+  const mainMass=t=>Math.round(Math.max(MAIN_MASS,Math.min(1100,(t?.kcal||0)*0.25)));
   /* Кулінарна сумісність: страва з тістом, картоплею, крупою чи локшиною вже є гарніром,
      тож до неї не додаємо картоплю, а хліб — лише до супу. Дві такі страви в одному прийомі не поєднуємо. */
   const STARCH=new Set(['flour','potato','noodle']);
@@ -424,7 +424,7 @@ const dishPlanner = (() => {
     if(mid==='b'&&t?.kcal>2800&&['dp-oats','dp-oats-water','dp-porridge-milk','dp-buck-milk'].includes(p.i))
       return Math.max(base,Math.min(480,Math.round(t.kcal/38)*5));
     if(autoCaps[p.i]||!p.recipe||!mainSlot(mid)||p.ml||p.i.startsWith('dr-'))return base;
-    return Math.max(base,Math.min(500,Math.round((t.kcal-1200)/12)*5));
+    return Math.max(base,Math.min(t.kcal>3500?650:500,Math.round((t.kcal-1200)/12)*5));
   }
   function recommendedGrams(p,kcal,mid,t){
     const v=item({id:p.i,g:100})?.tot.k||0;
@@ -1370,6 +1370,8 @@ const dishPlanner = (() => {
       const slack=Math.max(1,Math.min(key==='cb'?12:5,goal[key]*0.05));
       allowed[key]=before[key]>=goal[key]?before[key]+1.5:goal[key]+slack;
     }
+    // Велика норма: білка можна трохи більше цілі, інакше енергію нема чим добрати (хліб, крупи, молоко теж містять білок).
+    if(t.kcal>2800&&gap>.06*t.kcal)allowed.p=Math.max(allowed.p,1.12*goal.p);
     const within=x=>['k','p','f','cb'].every(k=>x[k]<=allowed[k]+1e-7);
     const rank=x=>{
       const d=k=>Math.max(0,goal[k]-x.tot[k])/Math.max(1,goal[k]);
