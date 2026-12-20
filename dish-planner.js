@@ -440,7 +440,8 @@ const dishPlanner = (() => {
   function score(a,t,fill=1){
     const goal=target(t);
     const dd=(key,min,max)=>{const q=a[key]-goal[key]*fill; return (q<min?q-min:q>max?q-max:0)/Math.max(1,goal[key]);};
-    const fatFloor=Math.max(t.fatMin||0,0.2*a.k/9)*0.95;
+    // Мінімум жирів, як і інші цілі, рахуємо пропорційно вже складеній частині дня.
+    const fatFloor=Math.max((t.fatMin||0)*fill,0.2*a.k/9)*0.95;
     return 11*dd('k',-0.04*t.kcal,0.04*t.kcal)**2
       +5*dd('p',-0.05*t.prot,Math.max(0,(2.2*(t.calcW||0)-t.prot)*fill))**2
       +3*(Math.max(0,fatFloor-a.f,a.f-0.35*a.k/9)/Math.max(1,t.fat))**2
@@ -457,7 +458,9 @@ const dishPlanner = (() => {
   }
   const usedKeys=rs=>new Set(rs.flatMap(r=>meaningfulKeys(r)));
   const duplicates=(candidate,used)=>candidate.reduce((n,k)=>n+Number(used.has(k)),0);
-  const countMass=l=>l.reduce((s,r)=>s+(get(r.id)?.ml?0:r.g),0);
+  // Вода в протеїновому коктейлі не займає місця тарілки: рахуємо лише банан і порошок.
+  const solidShare=p=>p?.i==='dp-pea-shake'?Object.values(p.recipe.parts).reduce((a,b)=>a+b,0)/p.recipe.yieldG:1;
+  const countMass=l=>l.reduce((s,r)=>{const p=get(r.id);return s+(p?.ml?0:r.g*solidShare(p));},0);
   const mealOptions={
     b:[[['p18',110],['c13',70],['v02',100]],[['p18',55],['c13',70],['v01',100]],
        [['d02',170],['c04',45],['r02',120]],[['d03',170],['c04',45],['r01',150]],
@@ -826,9 +829,16 @@ const dishPlanner = (() => {
       x.tot.p>=Math.min(ref.tot.p-.07*t.prot,.9*t.prot)&&
       x.tot.f>=Math.min(ref.tot.f-3,.95*(t.fatMin||0))&&x.tot.fb>=Math.min(ref.tot.fb-3,.87*t.fib)&&
       score(x.tot,t)<=score(ref.tot,t)+.10;
-    const viable=candidates.filter(x=>enough(x));
+    let viable=candidates.filter(x=>enough(x));
     const balanced=x=>Math.abs(x.tot.k/t.kcal-1)<=.075&&x.tot.p>=.9*t.prot&&x.tot.f>=.95*t.fatMin;
     viable.sort((a,b)=>Number(balanced(b))-Number(balanced(a)));
+    // Коли білка не вистачає в жодному варіанті (часто в рослинному меню), беремо лише найбільш білкові варіанти.
+    const bestP=Math.max(base.tot.p,...viable.map(x=>x.tot.p));
+    if(bestP<.9*t.prot){
+      const strong=x=>x.tot.p>=bestP-.04*t.prot;
+      viable=viable.filter(strong);
+      if(strong(base)&&!viable.length)viable=[base];
+    }
     if(width&&!reference){
       /* Опорний день повторюватиметься в ротації, тож беремо варіант без страв, тижневий ліміт яких менший за кількість повторів. */
       const repeats=[0,1,2,3,4,5,6].filter(k=>k>=di&&k%width===di%width).length;
@@ -959,7 +969,7 @@ const dishPlanner = (() => {
       }));
       const pairs=budget<280||m.id==='sw'?[]:shortlist.flatMap(p=>{
         if(['l','d'].includes(m.id)&&sweetMain(p))return [];
-        const complements=sweetDishes.has(p.i)?['r01','r02','d02','p21','f04']:m.id.startsWith('s')?['r01','r02','d02','p21']:
+        const complements=p.i==='dp-pea-shake'?['f32','f11','r01','r03']:sweetDishes.has(p.i)?['r01','r02','d02','p21','f04']:m.id.startsWith('s')?['r01','r02','d02','p21']:
           m.id==='b'?['r02','d02','p21','c13']:m.id==='l'&&state.settings.cold?['c13','d02','r02']:
           starchyDish(p)?(doughDish(p)&&!soupDish(p)?['d08','v18','v01','v02','v08']:['v18','v01','v02','v08']):['c11','c13','v01','v02','v08','v18'];
         return complements.map(get).filter(q=>q&&q.i!==p.i&&available(q)&&!avoided(q.i)&&inBudget(q)&&stockAllows(q))
