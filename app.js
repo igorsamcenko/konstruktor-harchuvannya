@@ -2271,6 +2271,8 @@ function renderTargets(){
 /* ІМТ, талія до зросту та розрахункова вага — чипи під анкетою */
 function renderBmi(t){
   const pr = state.profile, b = t.bmi;
+  /* Поки зріст чи вага не введені, ІМТ рахувався б з чужих цифр, тому не показуємо його. */
+  if(pr.blank?.some(k=>k==='height'||k==='weight')){ byId('bmiRow').innerHTML=`<span class="chip">ІМТ <b>—</b> ${say('з’явиться після зросту й ваги','appears after height and weight')}</span>`; return; }
   const muscularHigh = !!pr.muscular && b>=25;
   const cls = muscularHigh ? '' : (b<18.5||b>=30 ? ' bad' : (b>=25 ? ' warn' : ''));
   let html = `<span class="chip${cls}">ІМТ <b>${num1(b)}</b> ${bmiLabel(b,pr)}</span>`;
