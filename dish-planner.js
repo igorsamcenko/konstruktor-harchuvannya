@@ -721,7 +721,8 @@ const dishPlanner = (() => {
     const repeats=prior.filter(d=>rows(d,mid)[0]?.id===list[0]?.id).length;
     const rotation=mode==='rot2'||mode==='rot3';
     const repeatedAnchor=rotation&&draft().days.some((d,i)=>i!==di&&rows(d,mid)[0]?.id===list[0]?.id);
-    const familiarity=(repeatedAnchor?.065:0)+(mode==='vary'?.05:.022)*repeats;
+    // Основна страва обіду чи вечері, що вже є в іншому дні ротації, повторилася б ще 2–3 рази на тиждень.
+    const familiarity=(repeatedAnchor?(mainSlot(mid)?.2:.065):0)+(mode==='vary'?.05:.022)*repeats;
     if(mid.startsWith('s'))return familiarity+(same?.045:0);
     const core=mid==='b'?[]:[...new Set(families)].filter(id=>['protein','carb','dairy'].includes(ingredient(id)?.c)||['lentils','cheese'].includes(id));
     const use=core.reduce((n,k)=>n+(week.families.get(k)||0),0);
@@ -937,6 +938,7 @@ const dishPlanner = (() => {
       const mainDish=(d,mid)=>rows(d,mid)[0]?.id, ownMains=x=>['l','d'].every(mid=>!mainDish(x.day,mid)||others.every(a=>mainDish(a,mid)!==mainDish(x.day,mid)));
       return fresh.find(x=>balanced(x)&&fits(x)&&ownBreakfast(x)&&ownMains(x))||
         candidates.find(x=>!x.stopped&&!seen.has(dayKey(x.day))&&balanced(x)&&fits(x)&&ownMains(x))||
+        candidates.find(x=>!x.stopped&&!seen.has(dayKey(x.day))&&Math.abs(x.tot.k/t.kcal-1)<=.08&&x.tot.p>=.85*t.prot&&fits(x)&&ownMains(x))||
         fresh.find(x=>balanced(x)&&fits(x)&&ownBreakfast(x))||fresh.find(x=>fits(x)&&ownBreakfast(x))||fresh.find(fits)||fresh[0]||viable[0]||base;
     }
     if(mode==='vary'){
@@ -1046,7 +1048,7 @@ const dishPlanner = (() => {
     const tracked=marked.size&&measured();
     const reserved=tracked?weeklyCart(di,{}):null;
     const usePantry=marked.size&&!onlyHome()&&!fromStock;
-    let beam=[{day:copy(day),tot:initial,s:0,w:0,added:new Set(),outside:new Set()}], fraction=0;
+    let beam=[{day:copy(day),tot:initial,q:qualityOf(idsOf(day)),s:0,w:0,added:new Set(),outside:new Set()}], fraction=0;
     let stopped=false;
     const remaining=Math.max(0,t.kcal-initial.k), remainderShare=missing.reduce((n,m)=>n+m.share,0);
     for(const m of missing){
@@ -1084,18 +1086,15 @@ const dishPlanner = (() => {
         const families=list.map((r,i)=>meaningfulKeys(r,items[i]));
         if(families.length>1&&duplicates(families[1],new Set(families[0])))return [];
         const repeatBreakfast=streak&&mealKey({b:list},'b')===priorBreakfast;
-        // Якість прийому: насичені жири й натрій не понад його частку денних орієнтирів ВООЗ,
-        // а основний прийом має щонайменше 20 г білка. Це м'які штрафи, а не заборони.
-        const plate=kept.length?[...kept,...list]:list, q=qualityOf(plate), share=Math.max(.1,m.share);
-        const over=(v,limit)=>Math.max(0,v/(limit*share)-1.1);
+        // Основний прийом має щонайменше 20 г білка. М'який штраф, а не заборона.
+        const plate=kept.length?[...kept,...list]:list, q=qualityOf(list);
         const plateP=items.reduce((n,x)=>n+x.tot.p,0)+kept.reduce((n,r)=>n+(item(r)?.tot.p||0),0);
-        const quality=.35*over(q.sf,limits.sf)+.25*over(q.na,limits.na)+.2*over(q.sug,limits.sug)+
-          (mainSlot(m.id)&&t.prot>=80&&plateP<20?.06*(20-plateP)/20:0);
+        const quality=mainSlot(m.id)&&t.prot>=80&&plateP<20?.06*(20-plateP)/20:0;
         const taste=(repeatBreakfast&&!week ? .27 : 0)+plateCost(plate)+list.reduce((s,r)=>s+preference(get(r.id)),0)+quality+
           (state.settings.foodVolume==='compact'?.045*countMass(list)/mealLimit(m.id,t):0);
         const parts=requirements(list);
         const load=mealLoad(kept.length?requirements([...kept,...list]):parts);
-        return [{list,taste,load,parts,caps:list.flatMap(r=>cappedFoods(get(r.id))), families:families.flat(),tot:items.reduce((a,x)=>sum(a,x.tot),zero()),
+        return [{list,taste,load,parts,q,caps:list.flatMap(r=>cappedFoods(get(r.id))), families:families.flat(),tot:items.reduce((a,x)=>sum(a,x.tot),zero()),
           newKeys:simplify?list.flatMap((r,i)=>cartParts(r,items[i]).map(([id])=>id)).filter(id=>!existingCart.has(id)):[],
            outside:marked.size?list.flatMap((r,i)=>cartParts(r,items[i]).map(([id])=>id)).filter(id=>!marked.has(id)):[]}];
       });
@@ -1105,7 +1104,7 @@ const dishPlanner = (() => {
       const counts=node.existing.reduce(countCaps,new Map(weeklyCounts));
       const used=marked.size?requirements(node.existing):null;
       const other=dailyLoad(node.day,m.id);
-      for(const {list,tot,newKeys,outside,families,taste,load,parts,caps,w:weekly=0} of candidates){
+      for(const {list,tot,newKeys,outside,families,taste,load,parts,q,caps,w:weekly=0} of candidates){
         if(!fitsDay(other,load))continue;
         let short=outside, hits=0;
         if(marked.size){
@@ -1125,7 +1124,10 @@ const dishPlanner = (() => {
         const progress=Math.min(1,(initial.k+remaining*fraction)/t.kcal);
         // Large menus have less room to make up a shortfall at dinner.
         const deficit=t.kcal>2800?Math.max(0,progress-after.k/t.kcal-.02):0;
-        const fit=score(after,t,progress)+60*deficit**2+0.045*count+repeats+0.001*(list.length-1)+
+        // Насичені жири, натрій і цукор: за вже складену частину дня, не понад частку орієнтирів ВООЗ (м'який штраф).
+        const qd={sf:(node.q?.sf||0)+q.sf,na:(node.q?.na||0)+q.na,sug:(node.q?.sug||0)+q.sug};
+        const over=(v,limit)=>Math.max(0,v/(limit*Math.max(.25,progress))-1.1);
+        const fit=score(after,t,progress)+60*deficit**2+.35*over(qd.sf,limits.sf)+.25*over(qd.na,limits.na)+.2*over(qd.sug,limits.sug)+0.045*count+repeats+0.001*(list.length-1)+
           0.028*duplicates(families,dailyKeys)+(families.includes('cheese')&&dailyKeys.has('cheese') ? .10 : 0);
         const added=newKeys.length?new Set([...node.added,...newKeys]):node.added;
         // Small, bounded preference. A substantially better-balanced menu still wins.
@@ -1133,7 +1135,7 @@ const dishPlanner = (() => {
         const repeated=[...load].filter(([rule,g])=>g>=rule.portion&&other.get(rule)?.n).length;
         const w=node.w+weekly+taste+.06*repeated-(usePantry?Math.min(2,hits)*bonus:0);
         const notHome=short.length?new Set([...node.outside,...short]):node.outside;
-        next.push({day:{...node.day,[m.id]:kept.length?[...kept,...list]:list},tot:after,added,outside:notHome,w,usedStock:node.usedStock||hits>0,
+        next.push({day:{...node.day,[m.id]:kept.length?[...kept,...list]:list},tot:after,q:qd,added,outside:notHome,w,usedStock:node.usedStock||hits>0,
           s:fit+w+Math.min(10,added.size)*.004+Math.min(14,notHome.size)*.035});
       }
       }

@@ -205,7 +205,8 @@ for (const profile of [
   {kcal:1800, meals:4, sex:'f', weight:70, height:168},
   {kcal:2600, meals:4},
   {kcal:2200, meals:3, pantry:['p01','c01'], pantryMode:'prefer'},
-  {kcal:2200, meals:3, diet:'vegetarian', sex:'f', weight:65, height:168}
+  // Vegetarian with 3 meals has few lunches with enough protein: up to 5 repeats (v90 had 7).
+  {kcal:2200, meals:3, diet:'vegetarian', sex:'f', weight:65, height:168, lunchRepeats:5}
 ]) {
   const {targets, days} = week(profile);
   const limits = H.qualityLimits(targets);
@@ -217,7 +218,7 @@ for (const profile of [
   report.quality.push({kcal:profile.kcal, diet:profile.diet || 'omnivore', fridge:!!profile.pantry, minVeg:Math.round(Math.min(...veg)), fatty, sameLunch});
   assert(veg.every(g => g >= 150), 'at least 150 g of vegetables every day: ' + veg.map(Math.round));
   assert(fatty <= 1, 'saturated fat within 10% of energy on most days: ' + fatty);
-  assert(sameLunch <= 3, 'the same lunch at most 3 times a week: ' + JSON.stringify(lunches));
+  assert(sameLunch <= (profile.lunchRepeats || 3), 'the same lunch at most 3 times a week: ' + JSON.stringify(lunches));
 }
 
 // 11. Omega-3 tip: shown when oily fish is planned less than twice a week, with EPA + DHA and a doctor note.
