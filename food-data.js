@@ -48,7 +48,7 @@ const PRODUCTS = [
 {i:'p39',c:'protein',n:'Сир кисломолочний 9%',k:159,p:16,f:9,cb:2,brk:1,excludes:['lactose']},
 {i:'p41',c:'protein',n:'Сироватковий протеїн',k:390,p:78,f:6,cb:6,brk:1,manualOnly:1,u:30,un:'мірн.',gb:[20,60],excludes:['lactose']},
 {i:'p42',c:'protein',n:'Лосось слабосолений',k:202,p:21,f:13,cb:0,brk:1,gb:[40,120],maxPerWeek:2,excludes:['fish','vegetarian']},
-{i:'p08',c:'protein',n:'Печінка куряча',k:136,p:19,f:6,cb:1,raw:1,manualOnly:1,excludes:['vegetarian']},
+{i:'p08',c:'protein',n:'Печінка куряча',k:136,p:19,f:6,cb:1,raw:1,maxPerWeek:1,manualOnly:1,excludes:['vegetarian']},
 {i:'p30',c:'protein',n:'Печінка яловича',k:127,p:20,f:3.6,cb:4,raw:1,maxPerWeek:1,manualOnly:1,excludes:['vegetarian']},
 {i:'p31',c:'protein',n:'Серця курячі',k:159,p:16,f:10,cb:0.8,raw:1,manualOnly:1,excludes:['vegetarian']},
 {i:'p32',c:'protein',n:'Шлуночки курячі',k:114,p:18,f:4.2,cb:0.6,raw:1,manualOnly:1,excludes:['vegetarian']},

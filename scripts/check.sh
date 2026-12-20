@@ -17,6 +17,7 @@ run "safety"    node tests/safety.test.cjs
 run "plan"      node tests/plan.test.cjs
 run "scenarios" node tests/scenarios.test.cjs
 run "audit"     node tests/audit.test.cjs
+run "dish"      node tests/dish.test.cjs
 if [ "${CHECK_BROWSER:-0}" = "1" ]; then
   run "client-flow" node tests/client-flow.test.cjs
 fi
