@@ -23,7 +23,7 @@ const server = createServer(async (req,res)=>{
 
 async function main(){
   // v94: a new profile starts empty, so every scenario enters age, height and weight (owner's consent 20.12.2026).
-  const fillBasics=async page=>{for(const [id,v] of [['fAge','30'],['fHeight','168'],['fWeight','70']])await page.locator('#'+id).fill(v);};
+  const fillBasics=async page=>{for(const [id,v] of [['fAge','30'],['fHeight','168'],['fWeight','70']]){await page.locator('#'+id).fill(v);await page.locator('#'+id).blur();}};
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const url = 'http://127.0.0.1:'+server.address().port+'/';
   const browser = await chromium.launch({executablePath:process.env.NUTRI_BROWSER_PATH,channel:process.env.NUTRI_BROWSER_CHANNEL || undefined});
@@ -39,7 +39,7 @@ async function main(){
     await pro.goto(url);
     await pro.locator('#forClient').click();
     // v94: a new profile starts with empty age, height and weight (owner's consent 20.12.2026).
-    await pro.locator('#fHeight').fill('168');await pro.locator('#fWeight').fill('70');
+    await pro.locator('#fHeight').fill('168');await pro.locator('#fHeight').blur();await pro.locator('#fWeight').fill('70');await pro.locator('#fWeight').blur();
     await pro.locator('#fAge').fill('16');
     await pro.locator('#fAge').blur();
     assert.equal(await pro.locator('#fAge').inputValue(),'16');
