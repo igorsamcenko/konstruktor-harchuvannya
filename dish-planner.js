@@ -110,7 +110,7 @@ const dishPlanner = (() => {
     out.recent=Array.isArray(raw.recent)?[...new Set(raw.recent.filter(cleanId))].slice(0,24):[];
     out.skipped=Array.isArray(raw.skipped)?raw.skipped.filter(cleanId).slice(0,8):[];
     out.avoid=Array.isArray(raw.avoid)?[...new Set(raw.avoid.filter(cleanId))].slice(0,120):[];
-    out.favorites=Array.isArray(raw.favorites)?[...new Set(raw.favorites.filter(cleanId))].slice(0,60):[];
+    out.favorites=Array.isArray(raw.favorites)?[...new Set(raw.favorites.filter(cleanId))].slice(0,100):[];
     if(Number.isInteger(raw.logWeek)){
       out.logWeek=raw.logWeek;
       const validTotals=t=>t&&keys.every(k=>Number.isFinite(t[k])&&t[k]>=0&&t[k]<=100000);
@@ -2282,11 +2282,13 @@ const dishPlanner = (() => {
   }
   function setTaste(id,kind){
     const d=draft(), on=!d[kind].includes(id);
-    d[kind]=on?[id,...d[kind]].slice(0,kind==='avoid'?120:60):d[kind].filter(i=>i!==id);
+    d[kind]=on?[id,...d[kind]].slice(0,kind==='avoid'?120:100):d[kind].filter(i=>i!==id);
     if(on){
       const opposite=kind==='avoid'?'favorites':'avoid';
       d[opposite]=d[opposite].filter(i=>i!==id);
     }
+    // «Подобається» спільне з режимом «Для клієнта».
+    if(typeof setFavorites==='function')setFavorites(d.favorites);
     d.skipped=d.skipped.filter(i=>i!==id);
     swap=null;topUp=null;completion=null;
   }

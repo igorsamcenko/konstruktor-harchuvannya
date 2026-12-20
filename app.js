@@ -345,7 +345,7 @@ const clampNum = (v, lo, hi, fb) => {
 };
 function importProfile(raw){
   if(!raw || typeof raw!=='object' || Array.isArray(raw)) return;
-  for(const key of ['name','sex','age','height','weight','waist','muscular','lifestyle','training','goal','diet'])
+  for(const key of ['name','sex','age','height','weight','waist','muscular','lifestyle','training','goal','diet','blank'])
     if(Object.prototype.hasOwnProperty.call(raw,key)) state.profile[key]=raw[key];
   if(raw.health && typeof raw.health==='object' && !Array.isArray(raw.health))
     for(const key of Object.keys(state.profile.health))
@@ -389,6 +389,19 @@ function sanitizeDays(raw){
 }
 function isRecord(value){
   return value!==null && typeof value==='object' && !Array.isArray(value);
+}
+/* ============ СПІЛЬНІ ВПОДОБАННЯ ============ */
+/* «Подобається» і «Не пропонувати» — один список для режимів «Для себе» і «Для клієнта».
+   Зберігаються в state.settings.favorites і state.dishDraft.favorites/avoid; тут вони тримаються однаковими. */
+const TASTE_LIMIT=100;
+function setFavorites(ids){
+  const list=[...new Set(ids)].slice(0,TASTE_LIMIT);
+  state.settings.favorites=list;
+  if(state.dishDraft)state.dishDraft.favorites=[...list];
+}
+function mergeTastes(){
+  const d=state.dishDraft, avoid=new Set(d?.avoid||[]);
+  setFavorites([...(d?.favorites||[]),...(state.settings.favorites||[])].filter(id=>!avoid.has(id)));
 }
 function applyPortableState(data,{compact=false,fromLink=false}={}){
   const profile=compact ? data?.p : data?.profile;
@@ -448,6 +461,7 @@ function applyPortableState(data,{compact=false,fromLink=false}={}){
     if(!compact && typeof dishPlanner!=='undefined')state.dishDraft=dishPlanner.sanitize(data.dishDraft??{mode:'pro'});
     if(compact && !clientLink && typeof dishPlanner!=='undefined')state.dishDraft=dishPlanner.sanitize({mode:'pro'});
     if(dishLink)state.dishDraft=dishPlanner.sanitize({mode:'dishes',issued:true,days:data.dp.days,recipes:data.dp.recipes});
+    mergeTastes();
     if(!compact)restoreDiary(data);
     else if(clientLink){state.activeDay=weekday(); if(/^[a-zA-Z0-9_-]{1,80}$/.test(data.id||'')) state.planId=data.id;}
     if(clientLink && version===6 && state.days.flat(2).some(c=>!(c.customG>0)))
@@ -491,6 +505,7 @@ function applyPortableState(data,{compact=false,fromLink=false}={}){
   importedFromLink=fromLink;
   return true;
 }
+const BASIC_FIELDS=['age','height','weight'];
 function sanitizeProfile(){
   const pr = state.profile;
   pr.name = plainText(pr.name,60);
@@ -509,6 +524,9 @@ function sanitizeProfile(){
   if(!['omnivore','vegetarian','vegan'].includes(pr.diet)) pr.diet = 'omnivore';
   const health = pr.health && typeof pr.health==='object' && !Array.isArray(pr.health) ? pr.health : {};
   pr.health = Object.fromEntries(['pregnancy','kidney','eatingDisorder','bariatric','diabetes','glp1'].map(key=>[key,health[key]===true]));
+  /* Поля нової анкети, які людина ще не заповнила: показуємо їх порожніми, і меню не складається. */
+  pr.blank = Array.isArray(pr.blank) ? [...new Set(pr.blank.filter(k=>BASIC_FIELDS.includes(k)))] : [];
+  if(!pr.blank.length) delete pr.blank;
   return pr;
 }
 function dietAllows(p){
@@ -595,6 +613,7 @@ function menuPoolReport(){
   return {empty, limited};
 }
 function generationBlockReason(){
+  if(state.profile.blank?.length) return say('Укажіть вік, зріст і вагу в анкеті.','Enter age, height and weight in the profile.');
   const med = medicalSafety();
   if(med.blocked) return `Автоматичне складання призупинено: ${med.labels.join(', ')}. Потрібне індивідуальне погодження з лікарем або профільним дієтологом.`;
   if(planBlock())return planBlock();
@@ -1099,6 +1118,9 @@ function newComp(mealId, tplIdx, prevProdId,meal=[]){
   if(tpl.cat==='fat' && mealId!=='l' && mealId!=='d'){
     const noOil = ps.filter(p=>!p.oil); if(noOil.length) ps = noOil;
   }
+  /* «Не пропонувати» спільне з режимом «Для себе»: такий продукт автопідбір бере лише тоді, коли іншого немає. */
+  const avoided=state.dishDraft?.avoid;
+  if(avoided?.length){ const kept=ps.filter(p=>!avoided.includes(p.i)); if(kept.length) ps=kept; }
   const prefs=state.settings;
   if(prefs.budget || prefs.quick || prefs.cold || prefs.favorites.length){
     const prefer=fn=>{const subset=ps.filter(fn);if(subset.length)ps=subset;};
@@ -2906,6 +2928,15 @@ function renderWeight(){
   </svg>`;
 }
 
+/* ============ СПІЛЬНІ ВПОДОБАННЯ: СПИСОК «НЕ ПРОПОНУВАТИ» ============ */
+function renderAvoided(){
+  const box=byId('avoidList'); if(!box) return;
+  const ids=(state.dishDraft?.avoid||[]).filter(id=>prodById(id));
+  box.hidden=!ids.length;
+  box.innerHTML=ids.length?`<p class="hint">${say('Не пропонувати (спільне для обох режимів): автопідбір їх не бере, але їх можна вибрати вручну.','Do not suggest (shared by both modes): automatic picks skip them, but you can still choose them.')}</p>`+
+    ids.map(id=>`<span>${escHtml(window.nutriProductName?nutriProductName(prodById(id)):prodById(id).n)}<button type="button" data-avoid-restore="${escHtml(id)}" title="${say('Знову пропонувати','Suggest again')}">✕</button></span>`).join(''):'';
+}
+
 /* ============ ВИКЛЮЧЕННЯ: РЕНДЕР І ЛОГІКА ============ */
 function renderExcluded(){
   migrateExclusionState();
@@ -2915,6 +2946,7 @@ function renderExcluded(){
     const p = prodById(id); if(!p) return '';
     return `<span>${escHtml(p.n)}<button data-i="${escHtml(id)}" title="Повернути продукт">✕</button></span>`;
   }).join('');
+  renderAvoided();
   const diet=state.profile.diet||'omnivore';
   for(const b of byId('exPresets').querySelectorAll('.preset')){
     /* «Вегетаріанське» в цих кнопках і «Тип харчування» — один вибір. */
@@ -3078,14 +3110,16 @@ function setSelectNum(id, v){
 }
 function syncFormFromState(){
   const pr = sanitizeProfile(), s = state.settings;
-  byId('fName').value = pr.name; byId('fAge').value = pr.age ?? '';
-  byId('fHeight').value = pr.height; byId('fWeight').value = pr.weight;
+  const blank=new Set(pr.blank||[]);
+  byId('fName').value = pr.name; byId('fAge').value = blank.has('age') ? '' : pr.age ?? '';
+  byId('fHeight').value = blank.has('height') ? '' : pr.height; byId('fWeight').value = blank.has('weight') ? '' : pr.weight;
   byId('fWaist').value = pr.waist || '';
   byId('fMuscular').checked = !!pr.muscular;
   byId('fDiet').value = pr.diet || 'omnivore';
   if(byId('npDiet')) byId('npDiet').value = pr.diet || 'omnivore';
   for(const el of byId('healthScreen').querySelectorAll('[data-health]'))
     el.checked = !!(pr.health && pr.health[el.dataset.health]);
+  syncHealthScreen();
   byId('proNote').value = state.note || '';
   /* міграція старих збережень: був один коефіцієнт activity.
      Тригер — саме наявність pr.activity: поля lifestyle/training уже мають
@@ -3245,6 +3279,12 @@ function bindProfileNumber(id, key, lo, hi, fb, nullable=false){
   const el = byId(id);
   el.addEventListener('input', e=>{
     const raw = String(e.target.value).replace(',', '.').trim();
+    if(BASIC_FIELDS.includes(key)){
+      const blank=new Set(state.profile.blank||[]);
+      raw ? blank.delete(key) : blank.add(key);
+      state.profile.blank=[...blank];
+      if(!blank.size) delete state.profile.blank;
+    }
     state.profile[key] = key==='age' ? (raw ? Number(raw) : null)
       : nullable && !raw ? null : clampNum(raw, lo, hi, fb);
     if(key==='waist'){ renderTargets(); saveLocal(); }
@@ -3263,10 +3303,23 @@ bindProfileNumber('fWeight', 'weight', 35, 250, 70);
 bindProfileNumber('fWaist', 'waist', 50, 200, 0, true);
 byId('fMuscular').addEventListener('change', e=>{ state.profile.muscular = e.target.checked; renderAll(); });
 byId('fDiet').addEventListener('change', e=>setDiet(e.target.value));
+/* Протипокази блокують складання меню, тому блок згорнутий лише тоді, коли нічого не позначено.
+   Позначений стан розгортає блок і тримає його відкритим. */
+function syncHealthScreen(){
+  const box=byId('healthScreen'); if(!box) return;
+  const n=Object.values(state.profile.health||{}).filter(Boolean).length;
+  const label=byId('healthState');
+  if(label){ label.textContent = n ? say('· позначено: '+n,'· marked: '+n) : say('· не позначено ✓','· none marked ✓'); label.classList.toggle('marked',n>0); }
+  if(n) box.open=true;
+}
+byId('healthScreen').addEventListener('toggle', ()=>{
+  if(!byId('healthScreen').open && Object.values(state.profile.health||{}).some(Boolean)) byId('healthScreen').open=true;
+});
 byId('healthScreen').addEventListener('change', e=>{
   const el=e.target.closest('[data-health]'); if(!el) return;
   state.profile.health = state.profile.health || {};
   state.profile.health[el.dataset.health] = el.checked;
+  syncHealthScreen();
   renderAll();
 });
 byId('proNote').addEventListener('input', e=>{ state.note = plainText(e.target.value,500); saveLocal(); });
@@ -3429,6 +3482,11 @@ byId('exMatches').addEventListener('click', e=>{
   const b = e.target.closest('button'); if(!b) return;
   addExcluded([b.dataset.i]);
   byId('exSearch').value=''; byId('exMatches').innerHTML='';
+});
+byId('avoidList')?.addEventListener('click', e=>{
+  const b=e.target.closest('[data-avoid-restore]'); if(!b||!state.dishDraft) return;
+  state.dishDraft.avoid=(state.dishDraft.avoid||[]).filter(id=>id!==b.dataset.avoidRestore);
+  renderExcluded(); renderAll();
 });
 byId('exList').addEventListener('click', e=>{
   const b = e.target.closest('button'); if(!b) return;
@@ -3885,7 +3943,9 @@ byId('mealsWrap').addEventListener('click', e=>{
   if(favorite){
     const ids=new Set(state.settings.favorites),id=favorite.dataset.fav;
     if(ids.has(id))ids.delete(id);else ids.add(id);
-    clearUndo();state.settings.favorites=[...ids];renderDay();return;
+    clearUndo();setFavorites([...ids]);
+    if(ids.has(id)&&state.dishDraft)state.dishDraft.avoid=(state.dishDraft.avoid||[]).filter(x=>x!==id);
+    renderDay();return;
   }
   const weighButton=e.target.closest('.weigh-help-btn');
   if(weighButton){
@@ -4297,10 +4357,13 @@ function beginWizard(self,fresh=false){
   byId('btnNewClient').hidden=fresh;
   clearTimeout(saveTimer);
   if(localPersistenceEnabled&&!importedFromLink)persistLocalSnapshot();
+  /* Нова анкета починається з порожніх віку, зросту й ваги, щоб меню не склалося на чужі цифри. */
+  if(fresh&&!importedFromLink){ state.profile.blank=[...BASIC_FIELDS]; syncFormFromState(); }
   wizard={fresh,page:1,prior:JSON.stringify(state),before:profileTargets()};
   personal=self;
   document.body.dataset.screen='profile';
-  byId('healthScreen').open=true;
+  byId('healthScreen').open=Object.values(state.profile.health||{}).some(Boolean);
+  syncHealthScreen();
   byId('exclBlock').open=true;
   byId('formAlert').textContent='';
   applyMode();
@@ -4358,6 +4421,10 @@ byId('wizardBack').onclick=()=>{
   wizard.page--;byId('formAlert').textContent='';showWizardPage();byId('wizardHeading').focus();
 };
 byId('wizardNext').onclick=()=>{
+  if(wizard.page===1&&state.profile.blank?.length){
+    byId('formAlert').textContent=say('Укажіть вік, зріст і вагу.','Enter your age, height and weight.');
+    byId({age:'fAge',height:'fHeight',weight:'fWeight'}[state.profile.blank[0]]).focus();return;
+  }
   if(wizard.page===1&&(state.profile.ageRestricted||state.profile.age==null||state.profile.age>90)){
     byId('formAlert').textContent=say('Укажіть вік від 18 до 90 років.','Enter an age between 18 and 90.');
     byId('fAge').focus();return;

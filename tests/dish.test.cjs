@@ -22,7 +22,7 @@ const source = [
   read('food-data.js'), app.slice(0, end),
   'function pickerProductName(p){return p.n;} const isClient=()=>state.ui&&state.ui.mode==="client";',
   planner,
-  'globalThis.H={get state(){return state},set state(v){state=v},DEFAULT_STATE,migrateSettings,sanitizeProfile,calcTargets,setPresetState,prodById,getPlan,dishPlanner,qualityLimits,weekday,monday,setSeed:s=>{seed=s>>>0}};'
+  'globalThis.H={get state(){return state},set state(v){state=v},DEFAULT_STATE,migrateSettings,sanitizeProfile,calcTargets,setPresetState,prodById,getPlan,dishPlanner,qualityLimits,weekday,monday,mergeTastes,setFavorites,genWeek,setSeed:s=>{seed=s>>>0}};'
 ].join('\n');
 const context = {console, window:{nutriLanguage:'uk'}, setTimeout, clearTimeout, alert(){}, confirm:()=>true,
   localStorage:{getItem:()=>null, setItem(){}, removeItem(){}},
@@ -265,6 +265,27 @@ for (const profile of [
   report.avoidReplace = {id, before, after:count(id), most};
   assert(count(id) < before, 'the avoided dish is replaced');
   assert.equal(count(id), 0, 'the avoided dish is replaced in every open meal');
+}
+
+// 13. One «Подобається / Не пропонувати» list for both modes (v94).
+{
+  week({kcal:2400, meals:4});
+  H.state.settings.favorites = ['p01'];
+  H.state.dishDraft.favorites = ['dp-toast'];
+  H.state.dishDraft.avoid = ['p13'];
+  H.mergeTastes();
+  assert.deepEqual([...H.state.settings.favorites].sort(), ['dp-toast','p01'], 'saved likes from both modes are kept');
+  assert.deepEqual([...H.state.dishDraft.favorites].sort(), ['dp-toast','p01']);
+  // The client-mode generator skips what «Для себе» marked as «Не пропонувати».
+  const used = id => H.state.days.flat(2).filter(c => c.prodId === id).length;
+  H.state.dishDraft.avoid = [];
+  H.setSeed(3); H.genWeek();
+  const top = Object.entries(H.state.days.flat(2).reduce((a, c) => (a[c.prodId] = (a[c.prodId] || 0) + 1, a), {})).sort((a, b) => b[1] - a[1])[0][0];
+  const before = used(top);
+  H.state.dishDraft.avoid = [top];
+  H.setSeed(3); H.genWeek();
+  report.sharedAvoid = {id:top, before, after:used(top)};
+  assert(before > 0 && used(top) === 0, 'client menu leaves out a product marked «Не пропонувати»');
 }
 
 console.log(JSON.stringify(report, null, 1));

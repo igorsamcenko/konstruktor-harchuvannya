@@ -22,6 +22,8 @@ const server = createServer(async (req,res)=>{
 });
 
 async function main(){
+  // v94: a new profile starts empty, so every scenario enters age, height and weight (owner's consent 20.12.2026).
+  const fillBasics=async page=>{for(const [id,v] of [['fAge','30'],['fHeight','168'],['fWeight','70']])await page.locator('#'+id).fill(v);};
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const url = 'http://127.0.0.1:'+server.address().port+'/';
   const browser = await chromium.launch({executablePath:process.env.NUTRI_BROWSER_PATH,channel:process.env.NUTRI_BROWSER_CHANNEL || undefined});
@@ -36,6 +38,8 @@ async function main(){
     });
     await pro.goto(url);
     await pro.locator('#forClient').click();
+    // v94: a new profile starts with empty age, height and weight (owner's consent 20.12.2026).
+    await pro.locator('#fHeight').fill('168');await pro.locator('#fWeight').fill('70');
     await pro.locator('#fAge').fill('16');
     await pro.locator('#fAge').blur();
     assert.equal(await pro.locator('#fAge').inputValue(),'16');
@@ -109,6 +113,7 @@ async function main(){
     const next=()=>click('wizardNext');
     const portionsOfDay=()=>me.evaluate(()=>calcDay(state.activeDay).meals.map(m=>m.items.map(it=>[it.p.i,it.g])));
     await click('forMe');
+    await fillBasics(me);
     await next();await next();await next();
     assert(await me.locator('#dishPlanner .dp-row').count()>=3,'wizard initializes the day');
     await me.locator('#dpModesBox > summary').click();
@@ -170,7 +175,7 @@ async function main(){
       Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedCart=text;}}});
     });
     await dish.goto(url);
-    await dish.locator('#forMe').click();
+    await dish.locator('#forMe').click();await fillBasics(dish);
     for(let i=0;i<3;i++)await dish.locator('#wizardNext').click();
     assert(await dish.locator('#dishPlanner').isVisible());
     assert(await dish.locator('#mealsWrap').isHidden());
@@ -282,7 +287,7 @@ async function main(){
     const top=await browser.newPage({viewport:{width:390,height:844}});
     top.on('pageerror',e=>errors.push(e));
     await top.goto(url);
-    await top.locator('#forMe').click();
+    await top.locator('#forMe').click();await fillBasics(top);
     for(let i=0;i<3;i++)await top.locator('#wizardNext').click();
     const readTop=()=>top.evaluate(()=>state.dishDraft.days[state.activeDay]);
     await top.evaluate(()=>{
@@ -343,7 +348,7 @@ async function main(){
       window.alert=x=>{window.lastError=x;};
       Object.defineProperty(navigator,'clipboard',{value:{writeText:async x=>{window.clip=x;}}});
     });
-    await src.goto(url);await src.locator('#forMe').click();
+    await src.goto(url);await src.locator('#forMe').click();await fillBasics(src);
     for(let i=0;i<3;i++)await src.locator('#wizardNext').click();
     await src.evaluate(()=>{
       state.settings.meals=5;state.settings.sweetPct=0;
@@ -405,7 +410,7 @@ async function main(){
 
     const b68=await browser.newPage({viewport:{width:320,height:800}});
     b68.on('pageerror',e=>errors.push(e));
-    await b68.goto(url);await b68.locator('#forMe').click();await manualTreat(b68);
+    await b68.goto(url);await b68.locator('#forMe').click();await fillBasics(b68);await manualTreat(b68);
     for(let i=0;i<3;i++)await b68.locator('#wizardNext').click();
     await b68.evaluate(()=>{
       state.dishDraft.days=Array.from({length:7},()=>({}));
@@ -524,7 +529,7 @@ async function main(){
       Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.buyText=text;}}});
     });
     await weekly.goto(url);
-    await weekly.locator('#forMe').click();await manualTreat(weekly);
+    await weekly.locator('#forMe').click();await fillBasics(weekly);await manualTreat(weekly);
     for(let i=0;i<3;i++)await weekly.locator('#wizardNext').click();
     const weeks={};
     for(const mode of ['rot2','rot3','vary','batch']){
@@ -583,7 +588,7 @@ async function main(){
     const v73=await browser.newPage({viewport:{width:390,height:844}});
     v73.on('pageerror',e=>errors.push(e));
     await v73.addInitScript(()=>{window.confirm=()=>true;});
-    await v73.goto(url);await v73.locator('#forMe').click();await manualTreat(v73);
+    await v73.goto(url);await v73.locator('#forMe').click();await fillBasics(v73);await manualTreat(v73);
     for(let i=0;i<3;i++)await v73.locator('#wizardNext').click();
     await v73.locator('[data-dp=week]').click();
     assert.equal(await v73.locator('.dp-retarget').count(),0,'no recalculation offer while targets are unchanged');
@@ -638,7 +643,7 @@ async function main(){
 
     const v75=await browser.newPage({viewport:{width:320,height:820}});
     v75.on('pageerror',e=>errors.push(e));
-    await v75.goto(url);await v75.locator('#forMe').click();
+    await v75.goto(url);await v75.locator('#forMe').click();await fillBasics(v75);
     for(let i=0;i<3;i++)await v75.locator('#wizardNext').click();
     const readDish75=()=>v75.evaluate(()=>JSON.stringify(state.dishDraft.days));
     const original75=await readDish75();
@@ -676,7 +681,7 @@ async function main(){
 
     const v76=await browser.newPage({viewport:{width:390,height:844}});
     v76.on('pageerror',e=>errors.push(e));
-    await v76.goto(url);await v76.locator('#forMe').click();await manualTreat(v76);
+    await v76.goto(url);await v76.locator('#forMe').click();await fillBasics(v76);await manualTreat(v76);
     for(let i=0;i<3;i++)await v76.locator('#wizardNext').click();
     const layout76=await v76.evaluate(()=>{
       const y=sel=>{const e=document.querySelector(sel);if(!e)return null;const r=e.getBoundingClientRect();return e.offsetParent===null&&getComputedStyle(e).position!=='fixed'?'hidden':[Math.round(r.top+scrollY),Math.round(r.height)];};
@@ -730,7 +735,7 @@ async function main(){
 
     const v78=await browser.newPage({viewport:{width:390,height:844}});
     v78.on('pageerror',e=>errors.push(e));
-    await v78.goto(url);await v78.locator('#forMe').click();
+    await v78.goto(url);await v78.locator('#forMe').click();await fillBasics(v78);
     for(let i=0;i<3;i++)await v78.locator('#wizardNext').click();
     await v78.locator('[data-dp=swap][data-mid=d]').click();
     const sheet78=v78.locator('[data-swap-panel=d]');
@@ -750,7 +755,7 @@ async function main(){
     for(const [label,setup] of Object.entries(scenarios78)){
       const page=await browser.newPage({viewport:{width:390,height:844}});
       page.on('pageerror',e=>errors.push(e));
-      await page.goto(url);await page.locator('#forMe').click();await manualTreat(page);
+      await page.goto(url);await page.locator('#forMe').click();await fillBasics(page);await manualTreat(page);
       await page.evaluate(code=>{(0,eval)(code);syncExcludedSettings();clearExclusionCache();},setup);
       for(let i=0;i<3;i++)await page.locator('#wizardNext').click();
       await page.locator('[data-dp=week]').click();
@@ -769,7 +774,7 @@ async function main(){
 
     const v79=await browser.newPage({viewport:{width:390,height:844}});
     v79.on('pageerror',e=>errors.push(e));
-    await v79.goto(url);await v79.locator('#forMe').click();
+    await v79.goto(url);await v79.locator('#forMe').click();await fillBasics(v79);
     for(let i=0;i<3;i++)await v79.locator('#wizardNext').click();
     const shown79=async mid=>{
       await v79.locator('[data-dp=pick][data-mid='+mid+']:not([data-index])').click();
@@ -839,7 +844,7 @@ async function main(){
     const v81=await browser.newPage({viewport:{width:320,height:844}});
     await v81.addInitScript(()=>{window.confirm=()=>true;});
     v81.on('pageerror',e=>errors.push(e));
-    await v81.goto(url);await v81.locator('#forMe').click();
+    await v81.goto(url);await v81.locator('#forMe').click();await fillBasics(v81);
     for(let i=0;i<2;i++)await v81.locator('#wizardNext').click();
     const stock81=v81.locator('#wizardStock');
     await stock81.locator('summary').click();
@@ -898,7 +903,7 @@ async function main(){
       Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.cart82=text;}}});
     });
     v82.on('pageerror',e=>errors.push(e));
-    await v82.goto(url);await v82.locator('#forMe').click();
+    await v82.goto(url);await v82.locator('#forMe').click();await fillBasics(v82);
     for(let i=0;i<2;i++)await v82.locator('#wizardNext').click();
     const wizard82=v82.locator('#wizardStock'), fridge=v82.locator('.fr-panel');
     await wizard82.locator('summary').click();
@@ -990,7 +995,7 @@ async function main(){
 
     const v84=await browser.newPage({viewport:{width:360,height:780},hasTouch:true,isMobile:true,colorScheme:'dark'});
     v84.on('pageerror',e=>errors.push(e));
-    await v84.goto(url);await v84.locator('#forMe').tap();
+    await v84.goto(url);await v84.locator('#forMe').tap();await fillBasics(v84);
     for(let i=0;i<2;i++)await v84.locator('#wizardNext').tap();
     const setup=v84.locator('#wizardStock'), menu84=v84.locator('.dp-home');
     const tapStock=async (panel,id)=>panel.locator('[data-stock-id='+id+']').tap();
@@ -1035,7 +1040,7 @@ async function main(){
 
     const v85=await browser.newPage({viewport:{width:320,height:720},isMobile:true,hasTouch:true,colorScheme:'dark'});
     v85.on('pageerror',e=>errors.push(e));
-    await v85.goto(url);await v85.locator('#forMe').tap();
+    await v85.goto(url);await v85.locator('#forMe').tap();await fillBasics(v85);
     for(let i=0;i<2;i++)await v85.locator('#wizardNext').tap();
     async function returnToCategories(panel,bar){
       const done=panel.locator('.fr-'+bar+' .fr-done');
@@ -1085,7 +1090,7 @@ async function main(){
     const v86=await browser.newPage({viewport:{width:390,height:844},colorScheme:'dark'});
     v86.on('pageerror',e=>errors.push(e));
     await v86.goto(url);
-    await v86.locator('#forMe').click();
+    await v86.locator('#forMe').click();await fillBasics(v86);
     for(let i=0;i<3;i++)await v86.locator('#wizardNext').click();
     const plan86=(foods,mode)=>v86.evaluate(({foods,mode})=>{
       Object.assign(state.dishDraft,{days:Array.from({length:7},()=>({})),period:1,pantryMode:mode,pantry:foods.split(' '),amounts:{}});
@@ -1144,7 +1149,7 @@ async function main(){
     const v87=await browser.newPage({viewport:{width:320,height:720},hasTouch:true,isMobile:true});
     v87.on('pageerror',e=>errors.push(e));
     await v87.goto(url);
-    await v87.locator('#forMe').tap();
+    await v87.locator('#forMe').tap();await fillBasics(v87);
     for(let i=0;i<3;i++)await v87.locator('#wizardNext').tap();
     const card87=v87.locator('[data-dp-card=sw]'), option87=card87.locator('[data-dp=treat-add]');
     const state87=()=>v87.evaluate(()=>{

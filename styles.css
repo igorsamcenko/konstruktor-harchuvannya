@@ -153,6 +153,8 @@
   .muscular-choice input{width:18px;height:18px;margin:0;flex:0 0 auto;accent-color:var(--accent)}
   .health-screen{margin-top:16px;border-top:1px solid var(--hairline);padding-top:12px}
   .health-screen summary{cursor:pointer;font-weight:600;color:var(--accent-dark);font-size:14px}
+  .health-state{font-weight:500;color:var(--muted)}
+  .health-state.marked{color:var(--danger,#b42318);font-weight:600}
   .health-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
   .health-choice{display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border:1px solid var(--hairline);
     border-radius:8px;background:var(--field);font-size:13px;color:var(--ink-2);line-height:1.35;cursor:pointer}

@@ -20,7 +20,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <title>Конструктор програми харчування</title>
-<link rel="stylesheet" href="./styles.css?v=92">
+<link rel="stylesheet" href="./styles.css?v=94">
 </head>
 <body data-screen="welcome">
 <header class="app">
@@ -82,13 +82,13 @@
       </div>
     </fieldset>
     <label class="f">Вік, років
-      <input type="number" id="fAge" min="18" max="90" value="30">
+      <input type="number" id="fAge" min="18" max="90" placeholder="Напр., 30" required>
     </label>
     <label class="f">Зріст, см
-      <input type="number" id="fHeight" min="120" max="220" value="168">
+      <input type="number" id="fHeight" min="120" max="220" placeholder="Напр., 168" required>
     </label>
     <label class="f">Вага, кг
-      <input type="number" id="fWeight" min="35" max="250" value="70" step="0.5">
+      <input type="number" id="fWeight" min="35" max="250" step="0.5" placeholder="Напр., 70" required>
     </label>
     <label class="f">Обхват талії, см <span class="opt">необов'язково</span>
       <input type="number" id="fWaist" min="50" max="200" step="1" placeholder="—">
@@ -139,7 +139,7 @@
     </label>
   <details id="wizardStock" class="dp-more" hidden></details>
   <details class="health-screen pro-only" id="healthScreen">
-    <summary>Медичний скринінг перед складанням раціону</summary>
+    <summary>Медичний скринінг перед складанням раціону <span id="healthState" class="health-state"></span></summary>
     <p class="hint" style="margin-top:9px">Позначте стани, за яких автоматичний раціон потребує погодження з лікарем або профільним дієтологом.</p>
     <div class="health-grid">
       <label class="health-choice"><input type="checkbox" data-health="pregnancy">Вагітність або грудне вигодовування</label>
@@ -167,6 +167,7 @@
       <div class="exmatches" id="exMatches"></div>
     </div>
     <div class="exlist" id="exList"></div>
+    <div class="exlist" id="avoidList" hidden></div>
     <p class="hint" style="margin-top:10px">Враховуємо відомі складники рецептів. За алергії завжди перевіряйте етикетку, склад та можливі сліди. Фільтри не гарантують відсутності алергенів.</p>
   </details>
   </div>
@@ -630,8 +631,8 @@
 </dialog>
 <div id="printView"></div>
 <script src="./food-data.js?v=88"></script>
-<script src="./dish-planner.js?v=93"></script>
-<script src="./app.js?v=92"></script>
+<script src="./dish-planner.js?v=94"></script>
+<script src="./app.js?v=94"></script>
 <script src="./i18n-ui.js?v=92"></script>
 <script src="./i18n-safety.js?v=92"></script>
 <script src="./i18n-foods-1.js?v=55"></script>
