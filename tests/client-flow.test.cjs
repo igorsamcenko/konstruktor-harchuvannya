@@ -1261,9 +1261,8 @@ async function main(){
     // Another plan already saved on the device is not overwritten by a client link.
     const other96=await browser.newPage({viewport:{width:390,height:844}});
     other96.on('pageerror',e=>errors.push(e));
-    await other96.addInitScript(()=>{window.confirm=()=>false;window.alert=()=>{};});
-    await other96.goto(url);
-    await other96.evaluate(()=>{localStorage.setItem('nutri_konstruktor_v1',JSON.stringify({v:2,planId:'other-plan'}));});
+    await other96.addInitScript(()=>{window.confirm=()=>false;window.alert=()=>{};
+      localStorage.setItem('nutri_konstruktor_v1',JSON.stringify({v:2,planId:'other-plan'}));});
     await other96.goto(link);
     await other96.locator('body[data-mode="client"]').waitFor();
     assert.equal(await other96.evaluate(()=>JSON.parse(localStorage.getItem('nutri_konstruktor_v1')).planId),'other-plan','another saved plan stays untouched');
