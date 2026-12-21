@@ -4016,6 +4016,16 @@ byId('btnSaveBrowser').addEventListener('click', ()=>{
   storageLabel();
   if(success)showStorageStatus(say('Копію збережено в цьому браузері без шифрування.','Copy saved unencrypted in this browser.'));
 });
+/* Повне обнулення: прибирає збережену копію з цього пристрою й відкриває порожній старт. */
+byId('btnResetAll').addEventListener('click', ()=>{
+  if(preview) return;
+  if(!confirm(say('Обнулити всі дані на цьому пристрої й почати з нуля? Анкета, меню, відмітки з’їденого, вага й check-in зникнуть, і повернути їх не вийде. Посилання від спеціаліста можна буде відкрити знову.',
+    'Reset all data on this device and start from scratch? Profile, menu, eaten marks, weight and check-ins will be gone for good. You can open your specialist’s link again.'))) return;
+  clearTimeout(saveTimer);
+  localPersistenceEnabled=false;
+  try{ localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(STORAGE_PREF_KEY); }catch(e){}
+  location.replace(location.pathname+location.search);
+});
 byId('btnForgetLocal').addEventListener('click', ()=>{
   if(confirm('Видалити локальну копію анкети, меню та прогресу з цього браузера? Поточна відкрита сторінка не закриється.')) forgetLocal();
 });
@@ -4247,11 +4257,12 @@ byId('quickSave').onclick=()=>byId('btnSaveBrowser').click();
 function storageLabel(){
   const saved=localPersistenceEnabled&&!importedFromLink;
   byId('saveStatus').textContent=preview?say('Перегляд • зміни тимчасові','Preview • temporary changes'):
-    (saved?say('Локальне збереження ввімкнено','Local saving enabled'):say('Лише в цій вкладці','This tab only'));
+    (saved?say('Збережено на цьому пристрої','Saved on this device'):say('Лише в цій вкладці','This tab only'));
   byId('quickSave').hidden=!!preview||saved;
   byId('leavePreview').hidden=!preview;
   byId('btnSaveBrowser').hidden=!!preview;
   byId('btnForgetLocal').hidden=!!preview||!saved;
+  byId('btnResetAll').hidden=!!preview;
   byId('openPersonal').hidden=!personal||isClient();
   byId('selfPlan').textContent=personal?say('Режим тренера','Coach mode'):say('Скласти для себе','Plan for myself');
 }
@@ -4456,6 +4467,12 @@ if(fromLink && state.ui.locked){
       'Open your saved copy with checkmarks? Cancel to open the linked version.')))resumed=loadLocal();
   }catch{/* Link still works when storage is unavailable. */}
 }
+/* Клієнтське посилання зберігається на пристрої одразу, щоб відмітки й вага не зникали після оновлення сторінки.
+   Іншу програму, вже збережену тут, не перезаписуємо: для неї лишається кнопка збереження з попередженням. */
+let autoSaved=false;
+if(fromLink && state.ui.locked && !resumed){
+  try{ if(!localStorage.getItem(STORAGE_KEY)) autoSaved=saveLocalNow(); }catch{/* No storage: the link still works in this tab. */}
+}
 personal=(isClient()||!!state.ui.personal)&&!state.ui.locked;
 document.body.dataset.screen=fromLink||loaded?'menu':'welcome';
 migrateSettings();
@@ -4465,7 +4482,10 @@ syncFormFromState();
 renderExcluded();
 renderAll();
 if(invalidLink) showStorageStatus('Не вдалося відкрити програму. Перевірте адресу або попросіть спеціаліста створити нове посилання.',true);
-if(fromLink&&!resumed){
+if(autoSaved){
+  showStorageStatus(say('Програму збережено на цьому пристрої. Відмітки, вага й check-in зберігаються автоматично. Почати з нуля можна кнопкою «Обнулити дані» внизу сторінки.',
+    'The program is saved on this device. Marks, weight and check-ins save automatically. To start over, use “Reset data” at the bottom of the page.'));
+}else if(fromLink&&!resumed){
   showStorageStatus('Програму відкрито з посилання без перезапису локального профілю. Щоб зберегти її на цьому пристрої, натисніть відповідну кнопку нижче.');
 }
 })();

@@ -1237,6 +1237,39 @@ async function main(){
     assert.deepEqual(errors,[]);
     console.log('v87: treat preview, swap, undo, stock, allergies, auto-fill, weekly variety, calorie caps, locks and zero share passed');
 
+    // v96: a client link is saved on the device at once; a reset wipes everything and returns to the start.
+    const keep96=await browser.newPage({viewport:{width:390,height:844}});
+    keep96.on('pageerror',e=>errors.push(e));
+    await keep96.addInitScript(()=>{window.confirm=()=>true;window.alert=()=>{};});
+    await keep96.goto(link);
+    await keep96.locator('body[data-mode="client"]').waitFor();
+    const stored96=()=>keep96.evaluate(()=>JSON.parse(localStorage.getItem('nutri_konstruktor_v1')||'null'));
+    assert.equal((await stored96())?.planId,await keep96.evaluate(()=>state.planId),'a client link is saved on the device without a button');
+    assert.match(await keep96.locator('#saveStatus').innerText(),/Збережено на цьому пристрої/);
+    await keep96.locator('#dayTabs button').first().click();
+    await keep96.locator('#mealsWrap .meal').first().locator('.ckEat').check();
+    await keep96.evaluate(()=>new Promise(r=>setTimeout(r,400)));
+    await keep96.reload();
+    await keep96.locator('body[data-mode="client"]').waitFor();
+    await keep96.locator('#dayTabs button').first().click();
+    assert(await keep96.locator('#mealsWrap .meal').first().locator('.ckEat').isChecked(),'the eaten mark survives a reload');
+    await keep96.locator('#btnResetAll').click();
+    await keep96.waitForLoadState('load');
+    await keep96.locator('#welcome').waitFor();
+    assert.equal(await stored96(),null,'reset removes the saved copy');
+    assert.equal(await keep96.evaluate(()=>document.body.dataset.screen),'welcome');
+    // Another plan already saved on the device is not overwritten by a client link.
+    const other96=await browser.newPage({viewport:{width:390,height:844}});
+    other96.on('pageerror',e=>errors.push(e));
+    await other96.addInitScript(()=>{window.confirm=()=>false;window.alert=()=>{};});
+    await other96.goto(url);
+    await other96.evaluate(()=>{localStorage.setItem('nutri_konstruktor_v1',JSON.stringify({v:2,planId:'other-plan'}));});
+    await other96.goto(link);
+    await other96.locator('body[data-mode="client"]').waitFor();
+    assert.equal(await other96.evaluate(()=>JSON.parse(localStorage.getItem('nutri_konstruktor_v1')).planId),'other-plan','another saved plan stays untouched');
+    assert.deepEqual(errors,[]);
+    console.log('v96: client link autosave, reload, reset to start and no overwrite of another saved plan passed');
+
   } finally {
     await browser.close();
   }
