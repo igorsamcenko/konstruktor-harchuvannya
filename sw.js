@@ -1,9 +1,9 @@
 /* При зміні версій файлів оновлюйте їхні URL тут і в index.html
    та підвищуйте номер кешу. URL з версією має збігатися для онлайн і офлайн. */
 const CACHE_PREFIX = 'nutri-konstruktor-';
-const CACHE = CACHE_PREFIX + 'v96';
+const CACHE = CACHE_PREFIX + 'v97';
 const ASSETS = [
-  './', './index.html', './styles.css?v=94', './food-data.js?v=88', './dish-planner.js?v=94', './app.js?v=96', './manifest.webmanifest', './icon-192.png', './icon-512.png',
+  './', './index.html', './styles.css?v=94', './food-data.js?v=88', './dish-planner.js?v=97', './app.js?v=97', './manifest.webmanifest', './icon-192.png', './icon-512.png',
   './training-constructor-preview.jpg', './training-exercise-preview.webp',
   './balanced-plate-banner-wide.jpg',
   './i18n-ui.js?v=92', './i18n-safety.js?v=92', './i18n-foods-1.js?v=55', './i18n-foods-2.js?v=59', './i18n-recipes.js?v=59', './i18n-sprint2.js?v=55', './i18n-adaptive.js?v=55', './i18n-checkin.js?v=55', './i18n-weighing.js?v=55', './i18n.js?v=92'

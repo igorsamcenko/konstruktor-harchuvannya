@@ -2867,5 +2867,12 @@ const dishPlanner = (() => {
           '<p>'+tr('Докуповувати нічого не потрібно.','No purchases needed.')+'</p>'):'');
   }
   if(typeof window!=='undefined')window.dishSlotDay=di=>activeMode()?slotDay(di):null;
-  return {sanitize,render,activeMode,initialize,wizardStock,validateStock,diary,inactiveMeals,transferInactive,setMode:mode=>{draft().mode=mode;}};
+  function snapDay(di){
+    return getPlan().map(m=>({id:m.id,items:rows(draft().days[di],m.id).map(r=>{
+      const value=item(r);
+      if(!value)throw new Error('Перевірте склад страв у меню.');
+      return snapFood(value.p,name(value.p),r.g,value.tot,100/r.g);
+    })})).filter(m=>m.items.length);
+  }
+  return {snapDay,sanitize,render,activeMode,initialize,wizardStock,validateStock,diary,inactiveMeals,transferInactive,setMode:mode=>{draft().mode=mode;}};
 })();

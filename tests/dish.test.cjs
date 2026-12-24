@@ -11,7 +11,7 @@ const read = file => fs.readFileSync(path.resolve(__dirname, '..', file), 'utf8'
 const app = read('app.js');
 const end = app.indexOf('/* ============ РЕНДЕР ============ */');
 let planner = read('dish-planner.js');
-const exportLine = '  return {sanitize,render,activeMode,initialize,wizardStock,validateStock,diary,inactiveMeals,transferInactive,setMode:mode=>{draft().mode=mode;}};';
+const exportLine = '  return {snapDay,sanitize,render,activeMode,initialize,wizardStock,validateStock,diary,inactiveMeals,transferInactive,setMode:mode=>{draft().mode=mode;}};';
 if (end < 0 || !planner.includes(exportLine))
   throw new Error('Змінилася структура app.js або dish-planner.js. Перевірте межі функцій.');
 planner = planner.replace(exportLine,

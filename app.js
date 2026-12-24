@@ -3074,6 +3074,27 @@ function buildPrintView(){
 }
 
 /* ============ ЗБЕРЕЖЕННЯ / ЗАВАНТАЖЕННЯ ============ */
+// Minimal menu exchange. Never include profile, screening, notes or consumption logs.
+function snapFood(p,name,grams,values,factor=1){
+  const nutrient=key=>Math.round(values[key]*factor*100)/100;
+  const basis=p.raw?'сира вага':p.dry?'суха вага':p.dish&&!p.ml?'готова страва':'';
+  return {id:p.i,name:basis?name+' ('+basis+')':name,unit:p.ml?'мл':'г',grams:Math.round(grams*10)/10,per100g:{
+    calories:nutrient('k'),protein:nutrient('p'),fat:nutrient('f'),carbs:nutrient('cb'),
+    fiber:values.fb==null?null:nutrient('fb')
+  }};
+}
+function snapMenu(){
+  const t=calcTargets(), block=planBlock(t);
+  if(block)throw new Error(block);
+  const days=Array.from({length:7},(_,i)=>{
+    if(typeof dishPlanner!=='undefined'&&dishPlanner.activeMode())return dishPlanner.snapDay(i);
+    return calcDay(i).meals.map(m=>({id:m.def.id,items:m.items.filter(it=>it.g>0)
+      .map(it=>snapFood(it.p,it.p.n,it.g,it.p))})).filter(m=>m.items.length);
+  });
+  if(!days.some(day=>day.length))throw new Error('Спочатку складіть меню.');
+  return {format:'nutrisnap-menu-1',targets:{targetCalories:t.kcal,targetProtein:t.prot,
+    targetFat:t.fat,targetCarbs:t.carb,targetFiber:t.fib},days};
+}
 function saveToFile(){
   downloadSnapshot({...localSnapshot(), exportedAt:new Date().toISOString()});
 }
@@ -3083,7 +3104,7 @@ function downloadSnapshot(snapshot){
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   const nm = typeof snapshot.profile?.name==="string" && snapshot.profile.name ? snapshot.profile.name.replace(/\s+/g,'_') : 'klient';
-  a.download = `programa_${nm}.json`;
+  a.download = snapshot.format==='nutrisnap-menu-1'?'NutriSnap-menu.json':`programa_${nm}.json`;
   a.click(); URL.revokeObjectURL(a.href);
 }
 function loadFromFile(file){
@@ -4001,6 +4022,9 @@ byId('btnPrint').addEventListener('click', ()=>{
     return;
   }
   buildPrintView(); window.print();
+});
+byId('btnNutriSnap').addEventListener('click',()=>{
+  try{ downloadSnapshot(snapMenu()); }catch(e){ alert(e.message); }
 });
 byId('btnSave').addEventListener('click', saveToFile);
 byId('btnSaveBrowser').addEventListener('click', ()=>{

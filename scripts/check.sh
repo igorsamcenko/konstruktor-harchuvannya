@@ -14,6 +14,7 @@ run() {
 }
 
 run "safety"    node tests/safety.test.cjs
+run "nutrisnap" node tests/snap.test.cjs
 run "plan"      node tests/plan.test.cjs
 run "scenarios" node tests/scenarios.test.cjs
 run "audit"     node tests/audit.test.cjs
