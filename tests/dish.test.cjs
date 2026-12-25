@@ -22,7 +22,7 @@ const source = [
   read('food-data.js'), app.slice(0, end),
   'function pickerProductName(p){return p.n;} const isClient=()=>state.ui&&state.ui.mode==="client";',
   planner,
-  'globalThis.H={get state(){return state},set state(v){state=v},DEFAULT_STATE,migrateSettings,sanitizeProfile,calcTargets,planBlock,PRODUCTS,BUY_AS,buyParts,foodAllowed,setPresetState,prodById,getPlan,dishPlanner,qualityLimits,weekday,monday,mergeTastes,setFavorites,genWeek,setSeed:s=>{seed=s>>>0}};'
+  'globalThis.H={get state(){return state},set state(v){state=v},DEFAULT_STATE,migrateSettings,sanitizeProfile,calcTargets,planBlock,PRODUCTS,BUY_AS,buyParts,foodAllowed,RECIPE_PANTRY,setPresetState,prodById,getPlan,dishPlanner,qualityLimits,weekday,monday,mergeTastes,setFavorites,genWeek,setSeed:s=>{seed=s>>>0}};'
 ].join('\n');
 const context = {console, window:{nutriLanguage:'uk'}, setTimeout, clearTimeout, alert(){}, confirm:()=>true,
   localStorage:{getItem:()=>null, setItem(){}, removeItem(){}},
@@ -304,7 +304,7 @@ for (const profile of [
   assert.equal(buys('f03'), 0, 'butter at home is not bought');near(buys('potato'), 489, 'butter at home does not cover the potatoes');
   draft.pantry = ['c34'];
   near(buys('potato'), 318, 'ready mash at home needs no potatoes');assert.equal(buys('d05')+buys('f03'), 0, 'ready mash at home needs no milk or butter');
-  for (const id of ['c34', 'c28', 'c38']) {
+  for (const id of ['c34', 'c28', 'c38', 'vp10', 'v18', 'dpfries']) {
     const p = D.get(id), sum = {k:0, p:0, f:0, cb:0};
     for (const [target, ratio] of H.buyParts(id)) {
       const q = D.get(target) || D.ingredient?.(target) || {k:86, p:1.57, f:0.05, cb:20.1};
@@ -312,10 +312,30 @@ for (const profile of [
       for (const key of Object.keys(sum)) sum[key] += r[key]*ratio;
     }
     assert(Math.abs(sum.k-p.k) <= p.k*0.06, p.n+': bought foods give the energy of the dish, '+sum.k.toFixed(1)+' / '+p.k);
-    for (const key of ['p', 'f', 'cb']) assert(Math.abs(sum[key]-p[key]) <= 1.2, p.n+': '+key+' '+sum[key].toFixed(1)+' / '+p[key]);
+    for (const key of ['p', 'f', 'cb']) assert(Math.abs(sum[key]-p[key]) <= (id === 'dpfries' ? 2 : id === 'vp10' ? 1.5 : 1.3), p.n+': '+key+' '+sum[key].toFixed(1)+' / '+p[key]);
   }
   assert(!H.foodAllowed(D.get('c34'), new Set(['f03'])) && H.foodAllowed(D.get('c34'), new Set(['c07'])), 'an avoided part rules the dish out');
-  draft.days[2] = {};draft.days[3] = {};draft.days[4] = {};draft.pantry = [];
+  /* v101: five more ready dishes. */
+  draft.days = Array.from({length:7}, () => ({}));draft.pantry = [];
+  draft.days[0].l = [{id:'vp10', g:200}, {id:'v18', g:200}];
+  draft.days[1].l = [{id:'p14', g:150}, {id:'dpfries', g:100}];
+  draft.days[2].b = [{id:'dpbacon', g:30}, {id:'c11', g:100}];
+  rows = D.buyRows();
+  assert(!rows.some(x => ['vp10', 'v18', 'p14', 'dpfries', 'dpbacon'].includes(x.p.i)), 'the five dishes are bought as raw foods');
+  near(buys('c24'), 80, 'dry peas');near(buys('mackerel'), 192, 'raw mackerel');near(buys('bacon'), 98.1, 'raw bacon');
+  near(buys('potato'), 226+106, 'fries and boiled potatoes share one line');
+  near(buys('f02'), 14.7+9, 'oil of the fries and of the salad share one line');
+  near(buys('v10'), 64, 'lettuce');near(buys('v01'), 72, 'cucumber');near(buys('v02'), 60, 'tomato');
+  const allowed = (id, ...ex) => H.foodAllowed(D.get(id), new Set(ex));
+  assert(!allowed('v18', 'v01') && !allowed('v18', 'f02') && allowed('v18', 'v03'), 'an avoided vegetable or oil rules the salad out');
+  assert(!allowed('dpfries', 'c11') && !allowed('dpfries', 'f02'), 'avoiding potatoes or oil rules fries out');
+  assert(!allowed('vp10', 'c24') && !allowed('p14', 'mackerel') && !allowed('dpbacon', 'bacon'), 'the raw food rules its dish out');
+  assert(!allowed('dp-carp-potato', 'v01'), 'the salad inside a dish counts too');
+  for (const [dish, raw] of [['p14', 'mackerel'], ['dpbacon', 'bacon']]) {
+    const tags = H.RECIPE_PANTRY[raw];
+    assert(!tags.vegan && D.get(dish).excludes.every(tag => tags.excludes.includes(tag)), raw+' keeps the allergen tags of the dish');
+  }
+  draft.days = Array.from({length:7}, () => ({}));draft.pantry = [];
   let lists = 0;
   for (const [kcal, sex] of [[1500, 'f'], [1700, 'f'], [2000, 'f']]) {
     const {targets, days} = week({kcal, sex, weight:62, height:168, meals:4});

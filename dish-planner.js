@@ -2008,7 +2008,7 @@ const dishPlanner = (() => {
     const ui=editorView?.wiz===wiz?editorView:null;
     let category=ui?.category??-1;
     input.value=ui?.query||'';
-    const catalogue=[...new Map([...Object.values(RECIPE_PANTRY),...PRODUCTS].map(p=>[p.i,p])).values()].filter(p=>stockSelectable(p)&&!['tomato','batat'].includes(p.i));
+    const catalogue=[...new Map([...Object.values(RECIPE_PANTRY),...PRODUCTS].map(p=>[p.i,p])).values()].filter(p=>stockSelectable(p)&&p.i!=='tomato'&&!SHOP_ONLY.has(p.i));
     const popular=[...new Set([...homeShort,'p20','d02','vp13','vp08','c10','r02','f04','f01'])].map(ingredient).filter(stockSelectable);
     // Assign specific items (e.g. cheese or seafood) before using the broad nutrient group.
     const groups=stockGroups.map(([uk,en,tone,ids,kind],i)=>({title:tr(uk,en),i,tone,kind,ps:ids.split(' ').map(ingredient).filter(stockSelectable)}));
@@ -2503,7 +2503,7 @@ const dishPlanner = (() => {
         /* Однакові назви (продукт і складник рецептів) показуємо один раз. */
         const byName=new Map();
         for(const p of [...PRODUCTS,...Object.values(RECIPE_PANTRY)])
-          if(stockSelectable(p)&&p.i!=='batat'&&!pantryHas(p.i)&&(!q||name(p).toLocaleLowerCase().includes(q))&&!byName.has(name(p)))byName.set(name(p),p);
+          if(stockSelectable(p)&&!SHOP_ONLY.has(p.i)&&!pantryHas(p.i)&&(!q||name(p).toLocaleLowerCase().includes(q))&&!byName.has(name(p)))byName.set(name(p),p);
         const options=[...byName.values()].sort((a,b)=>name(a).localeCompare(name(b)));
         ls.innerHTML='<option value="">'+tr('Оберіть зі списку','Choose from the list')+'</option>'+
           options.map(p=>'<option value="'+escape(p.i)+'">'+escape(name(p)+basis(p))+'</option>').join('');

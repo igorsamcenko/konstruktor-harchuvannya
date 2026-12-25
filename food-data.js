@@ -400,7 +400,9 @@ for(const p of PRODUCTS) if(p.un==='плитка'){ delete p.iw; delete p.u; del
 // recipe use typical kitchen quantities. Keep raw, dry and cooked IDs distinct.
 const KITCHEN = {
   flour:['Борошно пшеничне','Wheat flour','gluten'], sugar:['Цукор','Sugar'],
-  potato:['Картопля сира','Raw potatoes'], batat:['Батат сирий','Raw sweet potato'], carrot:['Морква варена','Cooked carrot'],
+  potato:['Картопля сира','Raw potatoes'], batat:['Батат сирий','Raw sweet potato'],
+  mackerel:['Скумбрія сира, філе','Raw mackerel fillet','fish','vegetarian'],
+  bacon:['Бекон сирий','Raw bacon','vegetarian','lactose','gluten','soy','egg'], carrot:['Морква варена','Cooked carrot'],
   noodle:['Локшина яєчна','Egg noodles','gluten','egg'], buck:['Гречка варена','Cooked buckwheat'],
   rice:['Рис варений','Cooked rice'], tomato:['Томати у власному соку','Canned tomatoes'],
   vinegar:['Оцет','Vinegar'], sweetener:['Підсолоджувач','Sweetener']
@@ -411,10 +413,15 @@ const KITCHEN = {
 const BUY_AS = {
   c11:['potato',1.06], c31:['potato',1.21], rice:['c02',0.38], buck:['c01',0.27],
   dppasta:['c30',0.46], vp07:['c17',0.35], carrot:['v08',1], v09:['v37',1.02],
-  c38:['batat',1.05],
+  c38:['batat',1.05], vp10:['c24',0.4],
+  /* Fish loses water and bacon loses fat as well, so these two go by cooked weight, not by energy. */
+  p14:['mackerel',1.28], dpbacon:['bacon',3.27],
   /* Dishes made of several foods: a list of the same pairs. Sources are in FOOD_DATA.md. */
-  c34:[['potato',0.855],['d05',0.15],['f03',0.046]], c28:[['v19',0.47],['c07',0.15]]
+  c34:[['potato',0.855],['d05',0.15],['f03',0.046]], c28:[['v19',0.47],['c07',0.15]],
+  v18:[['v10',0.32],['v01',0.36],['v02',0.3],['f02',0.045]], dpfries:[['potato',2.26],['f02',0.147]]
 };
+/* Raw foods that exist only for the shopping list, never offered in stock search. */
+const SHOP_ONLY = new Set(['batat','mackerel','bacon']);
 /* Always a list of [grocery id, ratio], also for foods bought as they are. */
 const buyParts=id=>!BUY_AS[id]?[[id,1]]:Array.isArray(BUY_AS[id][0])?BUY_AS[id]:[BUY_AS[id]];
 /* Generic per-100 g estimates for pantry-only ingredients (USDA SR Legacy
@@ -424,6 +431,8 @@ const RECIPE_PANTRY = Object.fromEntries(Object.entries({
   sugar:[387,0,0,99.98,0,'sweet'],
   potato:[77,2.05,0.09,17.49,2.1,'carb',0,1],
   batat:[86,1.57,0.05,20.1,3,'carb',0,1],
+  mackerel:[205,18.6,13.9,0,0,'protein',0,1],
+  bacon:[393,13.7,37.1,0,0,'protein',0,1],
   carrot:[35,0.76,0.18,8.22,3,'veg'],
   noodle:[384,14.16,4.44,71.27,3.3,'carb',1],
   buck:[92,3.38,0.62,19.94,2.7,'carb'],
@@ -431,7 +440,7 @@ const RECIPE_PANTRY = Object.fromEntries(Object.entries({
   tomato:[21,0.85,0.13,4.53,1.1,'veg'],
   vinegar:[21,0,0,0.93,0,'veg'],
   sweetener:[0,0,0,0,0,'veg']
-}).map(([i,[k,p,f,cb,fb,c,dry,raw]])=>[i,{i,n:KITCHEN[i][0],en:KITCHEN[i][1],excludes:[...KITCHEN[i].slice(2),...(i==='noodle'?['nonVegan']:[])],vegan:i!=='noodle',k,p,f,cb,fb,c,dry,raw}]));
+}).map(([i,[k,p,f,cb,fb,c,dry,raw]])=>[i,{i,n:KITCHEN[i][0],en:KITCHEN[i][1],excludes:[...KITCHEN[i].slice(2),...(i==='noodle'?['nonVegan']:[])],vegan:!KITCHEN[i].includes('vegetarian')&&i!=='noodle',k,p,f,cb,fb,c,dry,raw}]));
 function recipeValues(recipe, lookup){
   const fields=['k','p','f','cb','fb'];
   if(!recipe?.yieldG||!recipe.parts)return null;
@@ -508,7 +517,7 @@ for(const [i,n,en,c,k,p,f,cb,fb,excludes,vegan,ml,u] of EVERYDAY_FOODS)
   PRODUCTS.push({i,n,en,c,k,p,f,cb,fb,excludes,vegan:!!vegan,ml:!!ml,u,un:'скиб.',iw:!!u,manualOnly:1,estimate:true});
 for(const i of ['rice','buck'])PRODUCTS.push({...RECIPE_PANTRY[i],manualOnly:1,estimate:true});
 const FOOD_FAMILIES = [
- ['p18','p19','noodle'],['c11','c31','c34','potato'],['c38','batat'],['v09','v37'],['v08','carrot'],
+ ['p18','p19','noodle'],['c11','c31','c34','dpfries','potato'],['c38','batat'],['p14','mackerel'],['dpbacon','bacon'],['v09','v37'],['v08','carrot'],
  ['c01','buck'],['c02','c03','c29','rice'],['v02','v39','v34','v41','tomato'],
  ['p20','p21','p39','d06','d21'],['d05','d15','d18'],['c10','c30','c35','noodle'],
  ['vp07','c17'],['vp08','vp11','c18'],['vp09','c19'],['vp10','c24'],

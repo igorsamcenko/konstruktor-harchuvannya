@@ -1291,7 +1291,7 @@ async function main(){
     for(let i=0;i<3;i++)await v98.locator('#wizardNext').click();
     if(!await v98.locator('#shopList li').count())await v98.locator('#btnGenWeek').click();
     const shop98=await v98.locator('#shopList').textContent();
-    assert(!/Картопля варена|Рис варений|Гречка варена|Макарони варені|Картопляне пюре|Гарбузова каша|Батат печений/.test(shop98),'nothing boiled on the shopping list');
+    assert(!/Картопля варена|Рис варений|Гречка варена|Макарони варені|Картопляне пюре|Гарбузова каша|Батат печений|Горохове пюре|Скумбрія запечена|Овочевий салат|Картопля фрі|Бекон смажений/.test(shop98),'nothing boiled on the shopping list');
     await v98.locator('#previewPlan').click();
     assert(!await v98.locator('#dpSettingsLink').isVisible(),'the client does not see the settings tab');
     await v98.waitForTimeout(700);
