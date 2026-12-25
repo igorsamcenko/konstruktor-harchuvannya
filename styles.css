@@ -1159,6 +1159,7 @@
     #basics.grid>:is(:first-child,:nth-child(2),:last-child){grid-column:1/-1!important}
     #basics.grid>:is(:nth-child(3),:nth-child(4),:nth-child(5),:nth-child(6)){grid-column:auto!important}
     #basics.grid>.f{justify-content:flex-end}
+    #basics.grid:has(.field-error:not(:empty))>.f{justify-content:flex-start}
     .hdr-tools .dev-badge{white-space:normal;font-size:11px}
     .hdr-tools{flex-wrap:wrap}
   }

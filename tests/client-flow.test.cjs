@@ -1281,6 +1281,7 @@ async function main(){
     assert.match(await v98.locator('#fHeightError').innerText(),/від 120 до 220 см/);
     await v98.locator('#fAge').fill('35');await v98.locator('#fAge').blur();
     await v98.locator('#fWeight').fill('65');await v98.locator('#fWeight').blur();
+    assert.equal(await v98.locator('#fHeight').inputValue(),'99999','other fields do not wipe the number to correct');
     await v98.locator('#wizardNext').click();
     assert.match(await v98.locator('#wizardTitle').innerText(),/^1 \/ 3/,'the profile waits for a valid height');
     await v98.locator('#fHeight').fill('168');await v98.locator('#fHeight').blur();

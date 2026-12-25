@@ -3157,7 +3157,9 @@ function syncFormFromState(){
   const pr = sanitizeProfile(), s = state.settings;
   const blank=new Set(pr.blank||[]);
   byId('fName').value = pr.name; byId('fAge').value = blank.has('age') ? '' : pr.age ?? '';
-  byId('fHeight').value = blank.has('height') ? '' : pr.height; byId('fWeight').value = blank.has('weight') ? '' : pr.weight;
+  /* Число поза межами з поясненням лишаємо видимим, поки його не виправлять. */
+  for(const [id,key] of [['fHeight','height'],['fWeight','weight']])
+    byId(id).value = !blank.has(key) ? pr[key] : byId(id).getAttribute('aria-invalid')==='true' ? byId(id).value : '';
   byId('fWaist').value = pr.waist || '';
   byId('fMuscular').checked = !!pr.muscular;
   byId('fDiet').value = pr.diet || 'omnivore';
@@ -4435,6 +4437,7 @@ function beginWizard(self,fresh=false){
   byId('btnNewClient').hidden=fresh;
   clearTimeout(saveTimer);
   if(localPersistenceEnabled&&!importedFromLink)persistLocalSnapshot();
+  for(const id of ['fAge','fHeight','fWeight','fWaist']){ byId(id).setAttribute('aria-invalid','false'); byId(id+'Error').textContent=''; }
   /* Нова анкета починається з порожніх віку, зросту й ваги, щоб меню не склалося на чужі цифри. */
   if(fresh&&!importedFromLink){ state.profile.blank=[...BASIC_FIELDS]; syncFormFromState(); renderBmi(calcTargets()); }
   wizard={fresh,page:1,prior:JSON.stringify(state),before:profileTargets()};
