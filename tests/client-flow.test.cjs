@@ -1319,12 +1319,24 @@ async function main(){
     await p98.locator('#dpChooseCancel').click();
     await p98.locator('#btnLang').click();
     await p98.waitForTimeout(300);
-    const left98=await p98.evaluate(()=>{
+    // Closed dialogs keep their last text and are redrawn on opening, so check what a reader can see.
+    const left98=()=>p98.evaluate(async()=>{
+      document.querySelectorAll('details').forEach(d=>{d.open=true;});
+      await new Promise(r=>setTimeout(r,200));
       const out=[],walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
-      while(walker.nextNode()){const n=walker.currentNode;if(/[А-Яа-яІіЇїЄєҐґ]/.test(n.nodeValue)&&!/^(SCRIPT|STYLE)$/.test(n.parentElement.tagName))out.push(n.nodeValue.trim());}
+      while(walker.nextNode()){const n=walker.currentNode;
+        if(/[А-Яа-яІіЇїЄєҐґ]/.test(n.nodeValue)&&n.parentElement.checkVisibility())out.push(n.nodeValue.trim());}
       return out;
     });
-    assert.deepEqual(left98,[],'no Ukrainian text is left in the English version');
+    assert.deepEqual(await left98(),[],'the menu has no Ukrainian text in English');
+    await p98.locator('[data-dp=pick][data-mid=l]').first().click();
+    assert.deepEqual(await left98(),[],'the dish picker has no Ukrainian text in English');
+    await p98.locator('#dpChooseCancel').click();
+    await p98.locator('#editProfile').click();
+    for(let page=1;page<=3;page++){
+      assert.deepEqual(await left98(),[],'profile page '+page+' has no Ukrainian text in English');
+      if(page<3)await p98.locator('#wizardNext').click();
+    }
     assert.deepEqual(errors,[]);
     console.log('v98: profile limits, client preview, 375 px layout, picker buttons and English texts passed');
 

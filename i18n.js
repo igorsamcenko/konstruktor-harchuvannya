@@ -16,6 +16,8 @@ const exactExtra={
   'Програма має рекомендаційний характер і не замінює консультацію лікаря.':'This plan is for guidance and does not replace medical advice.'
 };
 Object.assign(E,exactExtra);
+/* Продукти, додані пізніше, мають англійську назву у власному записі. */
+for(const p of [...PRODUCTS,...Object.values(RECIPE_PANTRY)])if(p.en&&!E[p.n])E[p.n]=p.en;
 Object.assign(E,{
   'Налаштуйте план під себе':'Personalize your plan',
   'Оберіть комфортний режим харчування. Після зміни параметрів калорійність, порції та список покупок перерахуються автоматично.':'Choose a comfortable eating routine. Calories, portions and the shopping list recalculate automatically when you change these settings.',
@@ -201,7 +203,7 @@ function core(value){
   s=s.replace(/Це на (.*?) kcal більше за ваші добові витрати — орієнтовний профіцит для набору маси\./,'This is $1 kcal above your daily expenditure, an estimated surplus for gaining mass.');
   s=s.replace(/Для першої оцінки потрібно щонайменше 3 зважування за 14 днів\./,'The first estimate needs at least 3 weigh-ins across 14 days.');
   s=s.replace(/^Авто \(≈ (.*?) kcal\)$/,'Auto (≈ $1 kcal)').replace(/([\d,]+) мг(?![А-Яа-яІіЇїЄєҐґ])/g,'$1 mg');
-  s=s.replace(/^\((\d[\d.,½¼¾]*) (батончик|плитка|банка|пляшка|стік)\)$/,(_,n,u)=>'('+n+' '+{'батончик':'bar','плитка':'bar','банка':'can','пляшка':'bottle','стік':'stick'}[u]+(n==='1'||n==='½'?'':'s')+')');
+  s=s.replace(/^\((\d[\d.,½¼¾]*) (батончик|плитка|банка|пляшка|стік|пач\.|порц\.)\)$/,(_,n,u)=>'('+n+' '+{'батончик':'bar','плитка':'bar','банка':'can','пляшка':'bottle','стік':'stick','пач.':'pack','порц.':'serving'}[u]+(n==='1'||n==='½'?'':'s')+')');
   s=s.replace(/^Формула Міффліна–Сан Жеора · activity/,'Mifflin–St Jeor equation · activity');
   s=s.replace(/^За темпу$/,'At a rate of');
   s=s.replace(/фактично/g,'actual').replace(/очікувано/g,'expected');
