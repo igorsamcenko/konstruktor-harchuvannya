@@ -53,6 +53,7 @@ Values per 100 g were read on 2026-12-16. `cb` is carbohydrate by difference. Ea
 | `p46` | Squid, raw | [USDA FDC 174223](https://fdc.nal.usda.gov/food-details/174223/nutrients) |
 | `p47` | Rabbit, domesticated, raw | [USDA FDC 172521](https://fdc.nal.usda.gov/food-details/172521/nutrients) |
 | `p48` | Frankfurter, meat | [USDA FDC 172968](https://fdc.nal.usda.gov/food-details/172968/nutrients) |
+| `p14` | Atlantic mackerel, cooked, dry heat | [USDA FDC 175120](https://fdc.nal.usda.gov/food-details/175120/nutrients) |
 | `c34` | Mashed potatoes with whole milk and butter | [USDA FDC 168555](https://fdc.nal.usda.gov/food-details/168555/nutrients) |
 | `c35` | Pasta, dry, enriched (vermicelli) | [USDA FDC 169736](https://fdc.nal.usda.gov/food-details/169736/nutrients) |
 | `c36` | Rice noodles, dry | [USDA FDC 169742](https://fdc.nal.usda.gov/food-details/169742/nutrients) |
@@ -120,5 +121,5 @@ For recipes with weighed parts, kcal, protein, fat, carbs and fibre per 100 g ar
 | `vp10` | 40 g dry split peas | Energy ratio 118/298 of the two table entries. Card 4.8 of the [legume cards on the same site](https://znaimo.gov.ua/media/Документи/Техкарти/Категорія%20страви%20з%20бобових%20ТК4.1-4.24.pdf) has 50 g for a thicker 157 kcal mash, which scales to 38 g. |
 | `v18` | 32 g lettuce, 36 g cucumber, 30 g tomato, 4.5 g sunflower oil | Card 1.13 of the [cold dishes](https://znaimo.gov.ua/media/Документи/Техкарти/Категорія-%20холодні%20страви%20ТК1.1-1.83.pdf). The card has 3 g oil; 4.5 g matches the fat of `v18`. Sum: 57 kcal against 60. |
 | `dpfries` | 226 g raw potatoes, 14.7 g sunflower oil | FDC 170698 fries: 38.5% water, 14.7% fat, so 46.8 g of potato solids; raw potatoes hold 20.7%. The oil is only what the fries absorb; deep-frying needs more in the pan. Sum: 306 kcal against 312. |
-| `p14` | 128 g raw mackerel fillet | Same fish before and after baking: 262 kcal (FDC 175120) / 205 kcal (FDC 175119); protein gives the same 1.28. Known issue: the 191 kcal of `p14` is close to raw fish, not baked. |
+| `p14` | 128 g raw mackerel fillet | Same fish before and after baking: 262 kcal (FDC 175120) / 205 kcal (FDC 175119); protein gives the same 1.28. Since v102 `p14` itself uses FDC 175120, so energy matches as well. |
 | `dpbacon` | 327 g raw bacon | USDA study "Cooking yields and nutrient retention factors of bacon, liver, and sausages": pan-fried yield 30.55%. Most of the fat stays in the pan, so energy does not match by design. |

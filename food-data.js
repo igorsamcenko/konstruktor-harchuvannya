@@ -30,7 +30,7 @@ const PRODUCTS = [
 {i:'p11',c:'protein',n:'Тріска',k:78,p:17,f:0.7,cb:0,raw:1,excludes:['fish','vegetarian']},
 {i:'p12',c:'protein',n:'Судак',k:84,p:19,f:1,cb:0,raw:1,excludes:['fish','vegetarian']},
 {i:'p13',c:'protein',n:'Лосось',core:1,k:208,p:20,f:13,cb:0,raw:1,excludes:['fish','vegetarian']},
-{i:'p14',c:'protein',n:'Скумбрія запечена',k:191,p:18,f:13,cb:0,excludes:['fish','vegetarian']},
+{i:'p14',c:'protein',n:'Скумбрія запечена',k:262,p:23.85,f:17.81,cb:0,source:'FDC 175120',excludes:['fish','vegetarian']},
 {i:'p15',c:'protein',n:'Тунець у власному соку',k:96,p:21,f:1,cb:0,maxPerWeek:2,excludes:['fish','vegetarian']},
 {i:'p18',c:'protein',n:'Яйця курячі',core:1,k:155,p:12.7,f:11,cb:0.7,brk:1,u:55,un:'шт.',iw:1,gb:[50,180]},
 {i:'p19',c:'protein',n:'Яєчні білки',k:48,p:11,f:0.2,cb:0.7,brk:1,manualOnly:1},
@@ -414,8 +414,9 @@ const BUY_AS = {
   c11:['potato',1.06], c31:['potato',1.21], rice:['c02',0.38], buck:['c01',0.27],
   dppasta:['c30',0.46], vp07:['c17',0.35], carrot:['v08',1], v09:['v37',1.02],
   c38:['batat',1.05], vp10:['c24',0.4],
-  /* Fish loses water and bacon loses fat as well, so these two go by cooked weight, not by energy. */
-  p14:['mackerel',1.28], dpbacon:['bacon',3.27],
+  p14:['mackerel',1.28],
+  /* Bacon leaves most of its fat in the pan, so it goes by cooked weight, not by energy. */
+  dpbacon:['bacon',3.27],
   /* Dishes made of several foods: a list of the same pairs. Sources are in FOOD_DATA.md. */
   c34:[['potato',0.855],['d05',0.15],['f03',0.046]], c28:[['v19',0.47],['c07',0.15]],
   v18:[['v10',0.32],['v01',0.36],['v02',0.3],['f02',0.045]], dpfries:[['potato',2.26],['f02',0.147]]

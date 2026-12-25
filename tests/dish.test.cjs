@@ -326,6 +326,13 @@ for (const profile of [
   near(buys('potato'), 226+106, 'fries and boiled potatoes share one line');
   near(buys('f02'), 14.7+9, 'oil of the fries and of the salad share one line');
   near(buys('v10'), 64, 'lettuce');near(buys('v01'), 72, 'cucumber');near(buys('v02'), 60, 'tomato');
+  /* v102: baked mackerel has the values of baked fish, and a saved menu keeps its grams. */
+  const fish = D.get('p14'), rawFish = H.RECIPE_PANTRY.mackerel;
+  assert(Math.abs(fish.p*4+fish.f*9-fish.k) < fish.k*0.03, 'mackerel energy follows its protein and fat');
+  for (const key of ['k', 'p', 'f']) assert(Math.abs(rawFish[key]*1.28-fish[key]) <= fish[key]*0.01, 'raw mackerel gives the baked '+key);
+  const reopened = D.sanitize(JSON.parse(JSON.stringify(draft)));
+  const grams = days => JSON.stringify(Array.from(days).map(day => Object.entries(day).map(([m, list]) => [m, Array.from(list).map(r => [r.id, r.g])])));
+  assert.equal(grams(reopened.days), grams(draft.days), 'a saved menu with mackerel opens with the same dishes and grams');
   const allowed = (id, ...ex) => H.foodAllowed(D.get(id), new Set(ex));
   assert(!allowed('v18', 'v01') && !allowed('v18', 'f02') && allowed('v18', 'v03'), 'an avoided vegetable or oil rules the salad out');
   assert(!allowed('dpfries', 'c11') && !allowed('dpfries', 'f02'), 'avoiding potatoes or oil rules fries out');
