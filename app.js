@@ -1574,6 +1574,8 @@ function foodAllowed(p,ex){
   if(!ex.size)return true;
   if(FOOD_ALIASES.get(p.i)?.some(id=>ex.has(id)))return false;
   if(p.i==='f22'&&ex.has('p18'))return false;
+  /* Пюре й каша в покупках розкладаються на продукти, тож виключений складник виключає і страву. */
+  if(Array.isArray(BUY_AS[p.i]?.[0])&&BUY_AS[p.i].some(([id])=>ex.has(id)))return false;
   return !p.recipe || Object.keys(p.recipe.parts).every(id=>!ex.has(id) && !FOOD_ALIASES.get(id)?.some(x=>ex.has(x)));
 }
 function withinLimit(p,current){
@@ -1696,14 +1698,13 @@ function shoppingTotals(expand=state.settings.ingredients){
 function shoppingToBuy(){
   const buy=new Map();
   for(const [id,g] of shoppingTotals()){
-    const [target,ratio]=BUY_AS[id]||[id,1];
-    buy.set(target,(buy.get(target)||0)+g*ratio);
+    for(const [target,ratio] of buyParts(id))buy.set(target,(buy.get(target)||0)+g*ratio);
   }
   return buy;
 }
 function grocery(id){
   const extra=KITCHEN[id];
-  return prodById(id)||(extra&&{i:id,c:id==='potato'?'carb':'dish',n:say(extra[0],extra[1]),supply:true});
+  return prodById(id)||(extra&&{i:id,c:['potato','batat'].includes(id)?'carb':'dish',n:say(extra[0],extra[1]),supply:true});
 }
 function applyCorrection(delta){
   const t=calcTargets(),fb=weightFeedback(state.weights,t);

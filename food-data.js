@@ -400,7 +400,7 @@ for(const p of PRODUCTS) if(p.un==='плитка'){ delete p.iw; delete p.u; del
 // recipe use typical kitchen quantities. Keep raw, dry and cooked IDs distinct.
 const KITCHEN = {
   flour:['Борошно пшеничне','Wheat flour','gluten'], sugar:['Цукор','Sugar'],
-  potato:['Картопля сира','Raw potatoes'], carrot:['Морква варена','Cooked carrot'],
+  potato:['Картопля сира','Raw potatoes'], batat:['Батат сирий','Raw sweet potato'], carrot:['Морква варена','Cooked carrot'],
   noodle:['Локшина яєчна','Egg noodles','gluten','egg'], buck:['Гречка варена','Cooked buckwheat'],
   rice:['Рис варений','Cooked rice'], tomato:['Томати у власному соку','Canned tomatoes'],
   vinegar:['Оцет','Vinegar'], sweetener:['Підсолоджувач','Sweetener']
@@ -410,14 +410,20 @@ const KITCHEN = {
    water in or out never changes the food itself. Only the shopping list uses it. */
 const BUY_AS = {
   c11:['potato',1.06], c31:['potato',1.21], rice:['c02',0.38], buck:['c01',0.27],
-  dppasta:['c30',0.46], vp07:['c17',0.35], carrot:['v08',1], v09:['v37',1.02]
+  dppasta:['c30',0.46], vp07:['c17',0.35], carrot:['v08',1], v09:['v37',1.02],
+  c38:['batat',1.05],
+  /* Dishes made of several foods: a list of the same pairs. Sources are in FOOD_DATA.md. */
+  c34:[['potato',0.855],['d05',0.15],['f03',0.046]], c28:[['v19',0.47],['c07',0.15]]
 };
+/* Always a list of [grocery id, ratio], also for foods bought as they are. */
+const buyParts=id=>!BUY_AS[id]?[[id,1]]:Array.isArray(BUY_AS[id][0])?BUY_AS[id]:[BUY_AS[id]];
 /* Generic per-100 g estimates for pantry-only ingredients (USDA SR Legacy
    equivalents); sweetener here is the noncaloric recipe assumption. */
 const RECIPE_PANTRY = Object.fromEntries(Object.entries({
   flour:[364,10.33,0.98,76.31,2.7,'carb',1],
   sugar:[387,0,0,99.98,0,'sweet'],
   potato:[77,2.05,0.09,17.49,2.1,'carb',0,1],
+  batat:[86,1.57,0.05,20.1,3,'carb',0,1],
   carrot:[35,0.76,0.18,8.22,3,'veg'],
   noodle:[384,14.16,4.44,71.27,3.3,'carb',1],
   buck:[92,3.38,0.62,19.94,2.7,'carb'],
@@ -502,7 +508,7 @@ for(const [i,n,en,c,k,p,f,cb,fb,excludes,vegan,ml,u] of EVERYDAY_FOODS)
   PRODUCTS.push({i,n,en,c,k,p,f,cb,fb,excludes,vegan:!!vegan,ml:!!ml,u,un:'скиб.',iw:!!u,manualOnly:1,estimate:true});
 for(const i of ['rice','buck'])PRODUCTS.push({...RECIPE_PANTRY[i],manualOnly:1,estimate:true});
 const FOOD_FAMILIES = [
- ['p18','p19','noodle'],['c11','c31','c34','potato'],['v09','v37'],['v08','carrot'],
+ ['p18','p19','noodle'],['c11','c31','c34','potato'],['c38','batat'],['v09','v37'],['v08','carrot'],
  ['c01','buck'],['c02','c03','c29','rice'],['v02','v39','v34','v41','tomato'],
  ['p20','p21','p39','d06','d21'],['d05','d15','d18'],['c10','c30','c35','noodle'],
  ['vp07','c17'],['vp08','vp11','c18'],['vp09','c19'],['vp10','c24'],

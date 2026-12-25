@@ -22,7 +22,7 @@ const source = [
   read('food-data.js'), app.slice(0, end),
   'function pickerProductName(p){return p.n;} const isClient=()=>state.ui&&state.ui.mode==="client";',
   planner,
-  'globalThis.H={get state(){return state},set state(v){state=v},DEFAULT_STATE,migrateSettings,sanitizeProfile,calcTargets,planBlock,PRODUCTS,BUY_AS,setPresetState,prodById,getPlan,dishPlanner,qualityLimits,weekday,monday,mergeTastes,setFavorites,genWeek,setSeed:s=>{seed=s>>>0}};'
+  'globalThis.H={get state(){return state},set state(v){state=v},DEFAULT_STATE,migrateSettings,sanitizeProfile,calcTargets,planBlock,PRODUCTS,BUY_AS,buyParts,foodAllowed,setPresetState,prodById,getPlan,dishPlanner,qualityLimits,weekday,monday,mergeTastes,setFavorites,genWeek,setSeed:s=>{seed=s>>>0}};'
 ].join('\n');
 const context = {console, window:{nutriLanguage:'uk'}, setTimeout, clearTimeout, alert(){}, confirm:()=>true,
   localStorage:{getItem:()=>null, setItem(){}, removeItem(){}},
@@ -285,6 +285,37 @@ for (const profile of [
   assert(!D.toBuy().some(([p]) => p.i === 'potato'), 'boiled potatoes marked in an older save still count');
   draft.pantry = ['potato'];draft.amounts = {potato:118};
   assert.equal(Math.round(D.toBuy().find(([p]) => p.i === 'potato')[1]), 200, 'a partial raw supply reduces what to buy');
+  /* v100: dishes made of several foods. */
+  const buys = id => D.toBuy().find(([p]) => p.i === id)?.[1] || 0, near = (a, b, text) => assert(Math.abs(a-b) < 0.6, text+': '+a+' / '+b);
+  draft.pantry = [];draft.amounts = {};
+  draft.days[2].l = [{id:'c34', g:200}];
+  draft.days[3].b = [{id:'c28', g:300}, {id:'c07', g:40}];
+  draft.days[4].l = [{id:'c38', g:200}];
+  const menuBefore = JSON.stringify(draft.days);
+  rows = D.buyRows();
+  assert(!rows.some(x => ['c34', 'c28', 'c38'].includes(x.p.i)), 'mash, pumpkin porridge and baked sweet potato are bought as raw foods');
+  assert.equal(new Set(rows.map(x => x.p.i)).size, rows.length, 'one line per food');
+  near(buys('potato'), 318+171, 'boiled potatoes and mash share one line');
+  near(buys('d05'), 30, 'milk for the mash');near(buys('f03'), 9.2, 'butter for the mash');
+  near(buys('v19'), 141, 'pumpkin');near(buys('c07'), 85, 'millet of the porridge and plain millet share one line');near(buys('batat'), 210, 'raw sweet potato');
+  assert.equal(JSON.stringify(draft.days), menuBefore, 'the shopping list never changes the menu');
+  assert.equal(rows.find(x => x.p.i === 'f03').ids.join(), 'f03', 'ticking butter does not mark the mash as ready at home');
+  draft.pantry = ['f03'];
+  assert.equal(buys('f03'), 0, 'butter at home is not bought');near(buys('potato'), 489, 'butter at home does not cover the potatoes');
+  draft.pantry = ['c34'];
+  near(buys('potato'), 318, 'ready mash at home needs no potatoes');assert.equal(buys('d05')+buys('f03'), 0, 'ready mash at home needs no milk or butter');
+  for (const id of ['c34', 'c28', 'c38']) {
+    const p = D.get(id), sum = {k:0, p:0, f:0, cb:0};
+    for (const [target, ratio] of H.buyParts(id)) {
+      const q = D.get(target) || D.ingredient?.(target) || {k:86, p:1.57, f:0.05, cb:20.1};
+      const r = target === 'potato' ? {k:77, p:2.05, f:0.09, cb:17.49} : q;
+      for (const key of Object.keys(sum)) sum[key] += r[key]*ratio;
+    }
+    assert(Math.abs(sum.k-p.k) <= p.k*0.06, p.n+': bought foods give the energy of the dish, '+sum.k.toFixed(1)+' / '+p.k);
+    for (const key of ['p', 'f', 'cb']) assert(Math.abs(sum[key]-p[key]) <= 1.2, p.n+': '+key+' '+sum[key].toFixed(1)+' / '+p[key]);
+  }
+  assert(!H.foodAllowed(D.get('c34'), new Set(['f03'])) && H.foodAllowed(D.get('c34'), new Set(['c07'])), 'an avoided part rules the dish out');
+  draft.days[2] = {};draft.days[3] = {};draft.days[4] = {};draft.pantry = [];
   let lists = 0;
   for (const [kcal, sex] of [[1500, 'f'], [1700, 'f'], [2000, 'f']]) {
     const {targets, days} = week({kcal, sex, weight:62, height:168, meals:4});

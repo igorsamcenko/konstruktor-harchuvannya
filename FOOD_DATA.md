@@ -107,3 +107,13 @@ The `cuisine` profile groups foods by flavor, role and meal. Preparation times a
 ### Dish planner and recipe nutrition (v64)
 
 For recipes with weighed parts, kcal, protein, fat, carbs and fibre per 100 g are the sum of ingredient values multiplied by each ingredient weight, divided by the finished recipe yield in grams. The same numbers drive the professional planner and dish drafts. Water evaporation changes the denominator, not the ingredient totals. Losses during cooking, oil retained in the pan, fibre variations and actual yield are not measured here. The noncaloric sweetener amount is a recipe assumption. Pantry-only inputs use approximate generic USDA SR Legacy equivalents ([FoodData Central](https://fdc.nal.usda.gov/)); do not substitute brand-specific values silently. Shopping expands each recipe by serving weight ÷ declared yield. The appended quick recipes are also estimates; custom recipes use the user's measured yield.
+
+### Shopping weights of ready dishes (v100)
+
+`BUY_AS` in food-data.js turns ready dishes into the foods people buy. Only the shopping list uses it; menu nutrition stays as in the tables above. Grams per 100 g of the ready dish (vegetables are peeled weight):
+
+| ID | Bought as | Source and check |
+|---|---|---|
+| `c34` | 85.5 g raw potatoes, 15 g milk, 4.6 g butter 82% | Potatoes and milk: school recipe card 10.22, yield 1000 g ([recipe cards on znaimo.gov.ua](https://znaimo.gov.ua/media/Документи/Техкарти/Категорія%20гарніри%20ТК%2010.1-10.54.pdf)). The card has 2.5 g butter; 4.6 g brings fat to the 4.22 g of FDC 168555. Sum: 108 kcal against 113. |
+| `c28` | 47 g pumpkin, 15 g dry millet | Card 10.34 of the same collection has 53 g pumpkin and 17 g dry grain (rice) per 100 g of a thicker 78 kcal porridge with milk and sugar. The same proportion on water, with millet, is scaled to the 63 kcal of `c28`. Sum: 63 kcal, 12.1 g carbohydrate against 12. |
+| `c38` | 105 g raw sweet potato | Energy ratio 90/86: FDC 168483 baked, [FDC 168482](https://fdc.nal.usda.gov/food-details/168482/nutrients) raw. |

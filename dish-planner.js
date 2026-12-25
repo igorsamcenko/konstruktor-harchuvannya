@@ -1447,15 +1447,19 @@ const dishPlanner = (() => {
     const map=new Map();
     for(const [id,g] of weeklyCart()){
       if(!(ingredient(id)||get(id)))continue;
-      const [target,ratio]=BUY_AS[id]||[id,1];
-      if(!map.has(target))map.set(target,{p:ingredient(target)||get(target),g:0,cooked:0,own:0,ids:[]});
-      const row=map.get(target);
-      row.ids.push(id);row.g+=g*ratio;
-      if(id===target)row.own+=g;else row.cooked+=shortage(id,g)*ratio;
+      const parts=buyParts(id);
+      for(const [target,ratio] of parts){
+        if(!map.has(target))map.set(target,{p:ingredient(target)||get(target),g:0,cooked:0,own:0,ids:[],from:[]});
+        const row=map.get(target);
+        /* Позначене масло не означає, що вдома є все пюре: для страви з кількох продуктів позначаємо лише сам продукт. */
+        row.ids.push(parts.length>1?target:id);row.from.push(id);row.g+=g*ratio;
+        if(id===target)row.own+=g;else row.cooked+=shortage(id,g)*ratio;
+      }
     }
-    return [...map].map(([target,row])=>({...row,need:shortage(target,row.own+row.cooked),
-      stocked:[target,...row.ids].some(pantryHas)})).sort((a,b)=>name(a.p).localeCompare(name(b.p)));
+    return [...map].map(([target,row])=>({...row,ids:[...new Set(row.ids)],need:shortage(target,row.own+row.cooked),
+      stocked:[target,...row.from].some(pantryHas)})).sort((a,b)=>name(a.p).localeCompare(name(b.p)));
   }
+  const buyIds=ids=>[...new Set(ids.flatMap(id=>buyParts(id).map(([target])=>target)))];
   const toBuy=()=>buyRows().filter(x=>x.need).map(x=>[x.p,x.need]);
   const pieceWeight=id=>({p18:55,v01:100,v02:120,r01:150,r02:120})[id]||0;
   const quantityUnit=id=>pieceWeight(id)?tr('шт.','pcs'):unit(ingredient(id));
@@ -1476,7 +1480,8 @@ const dishPlanner = (() => {
   const cartText=n=>n===0?tr('0 нових позицій','0 new shopping items'):
     '+'+n+tr(' до списку покупок',' new shopping '+(n===1?'item':'items'));
   function cartBadge(change){
-    const {added,removed,more}=change;
+    const planned=new Set(toBuy().map(([p])=>p.i)), more=change.more||change.added.length>0;
+    const added=buyIds(change.added).filter(id=>!planned.has(id)), removed=change.removed;
     return '<p class="dp-cart-impact" data-cart-added="'+added.length+'"><b>'+cartText(added.length)+'</b>'+
       (added.length?' · '+escape(added.map(id=>name(ingredient(id)||get(id))).join(', ')):'')+
       (removed.length?' · −'+removed.length+tr(' зі списку',' from list'):'')+
@@ -1871,7 +1876,7 @@ const dishPlanner = (() => {
         '<button type="button" class="dp-swap-option" data-dp="swap-preview" data-mid="'+m.id+'" data-index="'+i+'" data-level="'+o.level+'" aria-pressed="'+(i===n)+'">'+
         (o.tag&&o.tag!=='warn'?'<em class="dp-swap-tag">'+tr(...{best:['Найкращий баланс','Best balance'],home:['Є вдома','At home'],quick:['Найшвидше','Quickest']}[o.tag])+'</em>':'')+
         '<strong>'+escape(o.title)+'</strong><small>'+(o.serving?escape(o.serving)+' · '+o.kcal+tr(' ккал',' kcal'):o.kcal+tr(' ккал · ≈',' kcal · ≈')+o.minutes+tr(' хв роботи',' min hands-on'))+'</small>'+(o.tag==='warn'?'<small class="dp-swap-warn">'+tr('Потребує перевірки: ','Needs review: ')+escape(o.issues.join('; '))+'</small>':'')+'<small>'+
-        (o.missing.length?o.serving?tr('Потрібно докупити','Purchase needed'):tr('Докупити: ','To buy: ')+escape(o.missing.map(id=>name(ingredient(id)||get(id))).join(', ')):tr('Є вдома · без покупок','At home · no shopping'))+'</small></button>').join('')+'</div>':
+        (o.missing.length?o.serving?tr('Потрібно докупити','Purchase needed'):tr('Докупити: ','To buy: ')+escape(buyIds(o.missing).map(id=>name(ingredient(id)||get(id))).join(', ')):tr('Є вдома · без покупок','At home · no shopping'))+'</small></button>').join('')+'</div>':
         '<p class="hint">'+(swap.only?tr('З позначених запасів немає збалансованої заміни. Перевірте розділ «Що є вдома».','No balanced swap from marked stock. Check “What I have at home”.'):tr('Не знайшлося доречної заміни без погіршення балансу. Порції залишилися як є.','No suitable swap without worsening balance. Servings are unchanged.'))+'</p>')+
       (x?'<div class="dp-swap-preview" aria-live="polite"><div class="dp-mini-plate" aria-hidden="true"></div><div><b>'+tr('Нова порція','New serving')+'</b><ul>'+
         x.entries.map(r=>'<li><span>'+escape(name(get(r.id)))+'</span><strong>'+portionExact(get(r.id),r.g)+'</strong></li>').join('')+'</ul>'+
@@ -2003,7 +2008,7 @@ const dishPlanner = (() => {
     const ui=editorView?.wiz===wiz?editorView:null;
     let category=ui?.category??-1;
     input.value=ui?.query||'';
-    const catalogue=[...new Map([...Object.values(RECIPE_PANTRY),...PRODUCTS].map(p=>[p.i,p])).values()].filter(p=>stockSelectable(p)&&p.i!=='tomato');
+    const catalogue=[...new Map([...Object.values(RECIPE_PANTRY),...PRODUCTS].map(p=>[p.i,p])).values()].filter(p=>stockSelectable(p)&&!['tomato','batat'].includes(p.i));
     const popular=[...new Set([...homeShort,'p20','d02','vp13','vp08','c10','r02','f04','f01'])].map(ingredient).filter(stockSelectable);
     // Assign specific items (e.g. cheese or seafood) before using the broad nutrient group.
     const groups=stockGroups.map(([uk,en,tone,ids,kind],i)=>({title:tr(uk,en),i,tone,kind,ps:ids.split(' ').map(ingredient).filter(stockSelectable)}));
@@ -2478,7 +2483,7 @@ const dishPlanner = (() => {
     const pantry=draft().pantry.map(ingredient).filter(Boolean);
     byId('dpShopping').innerHTML='<h3>'+tr('Покупки для плану зі страв','Dish-plan shopping')+'</h3>'+
       '<p class="hint">'+tr('Потрібно купити: ','To buy: ')+buy.length+' / '+list.length+tr(' позицій плану',' planned items')+'</p>'+
-      (list.length?'<ul class="dp-shopping">'+list.map(({p,g,ids,need,stocked})=>'<li><label><input type="checkbox" data-dp-stock="'+escape(p.i)+'" data-dp-stock-ids="'+escape(ids.join(' '))+'"'+(!need?' checked':'')+
+      (list.length?'<ul class="dp-shopping">'+list.map(({p,g,ids,from,need,stocked})=>'<li><label><input type="checkbox" data-dp-stock="'+escape(p.i)+'" data-dp-stock-ids="'+escape(ids.join(' '))+'" data-dp-stock-from="'+escape(from.join(' '))+'"'+(!need?' checked':'')+
         '> <span>'+escape(name(p))+'</span></label><b>'+buyPortion(p,g)+(stocked&&need?'<small class="fr-need">'+tr('Докупити ','Buy ')+buyPortion(p,need)+'</small>':'')+'</b></li>').join('')+'</ul>'+
         '<button class="btn" type="button" data-dp-copy '+(buy.length?'':'disabled')+'>'+tr('Скопіювати, що купити','Copy items to buy')+'</button>':
         '<p class="hint">'+tr('Список з’явиться, коли ви додасте страви.','Add dishes to populate the list.')+'</p>')+
@@ -2498,7 +2503,7 @@ const dishPlanner = (() => {
         /* Однакові назви (продукт і складник рецептів) показуємо один раз. */
         const byName=new Map();
         for(const p of [...PRODUCTS,...Object.values(RECIPE_PANTRY)])
-          if(stockSelectable(p)&&!pantryHas(p.i)&&(!q||name(p).toLocaleLowerCase().includes(q))&&!byName.has(name(p)))byName.set(name(p),p);
+          if(stockSelectable(p)&&p.i!=='batat'&&!pantryHas(p.i)&&(!q||name(p).toLocaleLowerCase().includes(q))&&!byName.has(name(p)))byName.set(name(p),p);
         const options=[...byName.values()].sort((a,b)=>name(a).localeCompare(name(b)));
         ls.innerHTML='<option value="">'+tr('Оберіть зі списку','Choose from the list')+'</option>'+
           options.map(p=>'<option value="'+escape(p.i)+'">'+escape(name(p)+basis(p))+'</option>').join('');
@@ -2799,8 +2804,8 @@ const dishPlanner = (() => {
     shop.addEventListener('change',e=>{
       if(!e.target.matches('[data-dp-stock]'))return;
       /* Рядок може поєднувати варений і сирий продукт: позначаємо обидва. */
-      const el=e.target, ids=el.dataset.dpStockIds.split(' ');
-      markStock(el.checked?ids:[...new Set([el.dataset.dpStock,...ids])],el.checked);
+      const el=e.target;
+      markStock(el.checked?el.dataset.dpStockIds.split(' '):[...new Set([el.dataset.dpStock,...el.dataset.dpStockFrom.split(' ')])],el.checked);
       [...shop.querySelectorAll('[data-dp-stock]')].find(x=>x.dataset.dpStock===e.target.dataset.dpStock)?.focus();
     });
     shop.addEventListener('click',async e=>{
