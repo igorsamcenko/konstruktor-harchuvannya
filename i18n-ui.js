@@ -87,6 +87,7 @@ Object.assign(window.NUTRI_EN, {
   "PDF, щоденник і клієнтські посилання наразі працюють з окремим меню в професійному режимі.":"PDF, diary and client links currently work with the separate menu in professional mode.",
   "Кількість":"Amount","Зберегти":"Save","Вистачає на план":"Enough for the plan",
   "Подивитись очима клієнта":"View as the client","Повернутись у режим спеціаліста":"Back to specialist mode","Варіанти заміни":"Swap options",
+  "Потрібно скласти повний тиждень.":"Complete the full week first.",
   "Напр., 30":"e.g. 30","Напр., 168":"e.g. 168","Напр., 70":"e.g. 70","Плов, сирники, борщ":"Pilaf, syrnyky, borscht",
   "Те саме, що «Тип харчування: Вегетаріанське»":"Same as “Diet type: Vegetarian”"
 });
