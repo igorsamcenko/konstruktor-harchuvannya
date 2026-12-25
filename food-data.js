@@ -114,10 +114,10 @@ const PRODUCTS = [
 {i:'f04',c:'fat',n:'Горіхи волоські',core:1,k:654,p:15,f:65,cb:7,fb:6.7},
 {i:'f05',c:'fat',n:'Мигдаль',core:1,k:609,p:18.6,f:53.7,cb:13,fb:12.5},
 {i:'f06',c:'fat',n:'Кеш’ю',k:600,p:18,f:44,cb:27,fb:3.3},
-{i:'f07',c:'fat',n:'Фундук',k:651,p:15,f:61,cb:9,fb:9.7},
+{i:'f07',c:'fat',n:'Фундук',k:628,p:15,f:60.8,cb:16.7,fb:9.7,source:'FDC 170581'},
 {i:'f08',c:'fat',n:'Арахісова паста без цукру',core:1,k:588,p:25,f:50,cb:12,brk:1,u:16,un:'ст. л.',fb:6},
 {i:'f09',c:'fat',n:'Насіння гарбуза',k:559,p:24,f:46,cb:14,u:10,un:'ст. л.',fb:6},
-{i:'f11',c:'fat',n:'Насіння льону',core:1,k:534,p:18,f:42,cb:12,brk:1,u:10,un:'ст. л.',fb:27},
+{i:'f11',c:'fat',n:'Насіння льону',core:1,k:534,p:18.3,f:42.2,cb:28.9,source:'FDC 169414',brk:1,u:10,un:'ст. л.',fb:27},
 {i:'f13',c:'fat',n:'Сир твердий',k:356,p:25,f:27,cb:0,brk:1,excludes:['lactose']},
 {i:'f14',c:'fat',n:'Оливки',k:115,p:0.8,f:11,cb:6,fb:3.2},
 {i:'f19',c:'fat',n:'Насіння соняшника',k:601,p:21,f:53,cb:10,u:10,un:'ст. л.',fb:8.6},
@@ -141,8 +141,8 @@ const PRODUCTS = [
 {i:'v08',c:'veg',n:'Морква',core:1,k:35,p:1.3,f:0.1,cb:6.9,fb:2.8},
 {i:'v09',c:'veg',n:'Буряк варений',k:44,p:1.7,f:0.1,cb:9,fb:2.6},
 {i:'v10',c:'veg',n:'Салат листовий (мікс)',core:1,k:16,p:1.5,f:0.2,cb:2,fb:1.3,gb:[40,150]},
-{i:'v11',c:'veg',n:'Шпинат',k:22,p:2.9,f:0.3,cb:2,fb:2.2,gb:[50,200]},
-{i:'v12',c:'veg',n:'Гриби печериці',k:27,p:4.3,f:1,cb:0.1,fb:1,gb:[50,250]},
+{i:'v11',c:'veg',n:'Шпинат',k:23,p:2.9,f:0.4,cb:3.6,fb:2.2,source:'FDC 168462',gb:[50,200]},
+{i:'v12',c:'veg',n:'Гриби печериці',k:22,p:3.1,f:0.3,cb:3.3,fb:1,source:'FDC 169251',gb:[50,250]},
 {i:'v13',c:'veg',n:'Квасоля стручкова',k:24,p:2,f:0.2,cb:3.6,fb:3.4},
 {i:'v14',c:'veg',n:'Баклажан',k:24,p:1.2,f:0.1,cb:4.5,fb:3},
 {i:'v16',c:'veg',n:'Редис',k:20,p:1.2,f:0.1,cb:3.4,fb:1.6,gb:[50,150]},
@@ -404,6 +404,13 @@ const KITCHEN = {
   noodle:['Локшина яєчна','Egg noodles','gluten','egg'], buck:['Гречка варена','Cooked buckwheat'],
   rice:['Рис варений','Cooked rice'], tomato:['Томати у власному соку','Canned tomatoes'],
   vinegar:['Оцет','Vinegar'], sweetener:['Підсолоджувач','Sweetener']
+};
+/* What to buy for foods that are planned cooked but sold raw or dry: [grocery id, grams to buy
+   per cooked gram]. The ratio is the energy per 100 g cooked divided by raw or dry, so boiling
+   water in or out never changes the food itself. Only the shopping list uses it. */
+const BUY_AS = {
+  c11:['potato',1.06], c31:['potato',1.21], rice:['c02',0.38], buck:['c01',0.27],
+  dppasta:['c30',0.46], vp07:['c17',0.35], carrot:['v08',1], v09:['v37',1.02]
 };
 /* Generic per-100 g estimates for pantry-only ingredients (USDA SR Legacy
    equivalents); sweetener here is the noncaloric recipe assumption. */

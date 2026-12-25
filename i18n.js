@@ -142,6 +142,19 @@ function core(value){
   if(E[key])return E[key];
   const suffix=key.match(/^(.*?) \((суха|сира) вага\)$/);
   if(suffix)return (E[suffix[1]]||suffix[1])+(suffix[2]==='суха'?' (dry weight)':' (raw weight)');
+  if(key.startsWith('💡 ')&&E[key.slice(3)])return '💡 '+E[key.slice(3)];
+  /* «Порція · Обід · Lemon»: назва продукту вже перекладена, підпис і прийом їжі ще ні. */
+  const field=key.match(/^(Вибрати продукт|Порція) · (.+)$/);
+  if(field){
+    const meals={'Сніданок':'Breakfast','Обід':'Lunch','Вечеря':'Dinner','Перекус':'Snack','Перекус 1':'Snack 1','Перекус 2':'Snack 2','Смаколик':'Treat'};
+    return (field[1]==='Порція'?'Portion':'Choose a food')+' · '+field[2].split(' · ').map(x=>meals[x]||E[x]||x).join(' · ');
+  }
+  const state=key.match(/^(Білки|Жири|Вуглеводи|Клітковина|Калорії): (.+)$/);
+  if(state){
+    const left={'Білки':'Protein','Жири':'Fat','Вуглеводи':'Carbohydrates','Клітковина':'Fiber','Калорії':'Calories'}[state[1]];
+    const right={'в нормі':'on target','бракує':'too low','надлишок':'too high','з запасом':'above target'}[state[2]]||(/^[\d.,]+ ?%$/.test(state[2])?state[2]:null);
+    if(right)return left+': '+right;
+  }
   let s=key;
   const pairs=[
     ['Автоматичне складання призупинено.','Automatic generation is paused.'],
@@ -183,6 +196,12 @@ function core(value){
   s=s.replace(/Випивати (.*?) L рідини (?:на день|per day)/,'Drink $1 L of fluids per day');
   s=s.replace(/— сюди входять вода, чай, кава, компот, юшка\./,'— this includes water, tea, coffee, compote and broth.');
   s=s.replace(/Загальна потреба (.*?) L \(30–35 мл\/kg\), ще ≈(.*?) L організм отримує з їжі\. У спеку та після тренувань — більше\./,'Total fluid need: $1 L (30–35 ml/kg); about $2 L comes from food. Drink more in hot weather and after training.');
+  s=s.replace(/Загальна потреба (.*?) L \(30–35 ml\/kg\), ще ≈(.*?) L організм отримує з їжі\. У спеку та після тренувань — більше\./,'Total fluid need: $1 L (30–35 ml/kg); about $2 L comes from food. Drink more in hot weather and after training.');
+  s=s.replace(/Це на (.*?) kcal менше за ваші добові витрати — темп, за якого вага знижується поступово, за умови відповідності розрахункових витрат фактичним\./,'This is $1 kcal below your daily expenditure, a gradual rate of loss if the estimate matches your actual expenditure.');
+  s=s.replace(/Це на (.*?) kcal більше за ваші добові витрати — орієнтовний профіцит для набору маси\./,'This is $1 kcal above your daily expenditure, an estimated surplus for gaining mass.');
+  s=s.replace(/Для першої оцінки потрібно щонайменше 3 зважування за 14 днів\./,'The first estimate needs at least 3 weigh-ins across 14 days.');
+  s=s.replace(/^Авто \(≈ (.*?) kcal\)$/,'Auto (≈ $1 kcal)').replace(/([\d,]+) мг(?![А-Яа-яІіЇїЄєҐґ])/g,'$1 mg');
+  s=s.replace(/^\((\d[\d.,½¼¾]*) (батончик|плитка|банка|пляшка|стік)\)$/,(_,n,u)=>'('+n+' '+{'батончик':'bar','плитка':'bar','банка':'can','пляшка':'bottle','стік':'stick'}[u]+(n==='1'||n==='½'?'':'s')+')');
   s=s.replace(/^Формула Міффліна–Сан Жеора · activity/,'Mifflin–St Jeor equation · activity');
   s=s.replace(/^За темпу$/,'At a rate of');
   s=s.replace(/фактично/g,'actual').replace(/очікувано/g,'expected');

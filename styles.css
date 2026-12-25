@@ -161,7 +161,10 @@
   .health-choice input{width:17px;height:17px;margin:0;flex:0 0 auto;accent-color:var(--accent)}
   @media(max-width:760px){.health-grid{grid-template-columns:1fr 1fr}}
   @media(max-width:480px){.health-grid{grid-template-columns:1fr}}
-  input[type=text],input[type=number],select{
+  .field-error{color:var(--critical);font-weight:500;font-size:12.5px;line-height:1.35}
+  .field-error:empty{display:none}
+  input[aria-invalid="true"]{border-color:var(--critical)!important}
+  input[type=text],input[type=number],input[type=date],select{
     font:inherit;padding:8px 10px;border:1px solid var(--hairline);border-radius:8px;
     background:var(--field);color:var(--ink);width:100%}
   input:focus,select:focus{outline:3px solid color-mix(in srgb,var(--card-accent,var(--accent)) 22%,transparent);outline-offset:1px;border-color:var(--card-accent,var(--accent))}
@@ -639,7 +642,7 @@
   /* --- прогрес (вага) --- */
   .wform{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:14px}
   .wform label.f{flex:0 0 auto}
-  .wform input{width:150px}
+  .wform input{width:150px;height:38px;box-sizing:border-box}
   .wsum{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;margin-bottom:10px;font-size:14px;color:var(--ink-2)}
   .wsum b{font-size:20px;color:var(--ink)}
   .wchart{border:1px solid var(--frame);border-radius:8px;background:var(--field);padding:12px 8px 4px;
@@ -996,7 +999,7 @@
   #clientNav a{flex:1;color:var(--ink-2);display:grid;place-content:center;text-decoration:none;min-height:42px;font-size:14px;font-weight:650;border-radius:13px}
   #clientNav a[aria-current]{background:var(--accent-soft);color:var(--accent-dark)}
   #clientNav a:focus-visible,#clientNav a:hover{outline:2px solid var(--accent)}
-  #step3,#step4,#step5{scroll-margin-top:75px}
+  #planBar,#step3,#step4,#step5{scroll-margin-top:75px}
   body[data-personal="true"] :is(.coach-tool,#btnNewClient,#previewPlan,#btnShare,#btnShareClient,#sendReviewed,#professionalSettings){display:none!important}
   .self-label{display:none}
   body[data-personal="true"] .self-label{display:inline}
@@ -1121,7 +1124,7 @@
     body[data-screen="menu"] #clientNav{display:flex;position:fixed;top:auto;left:0;right:0;bottom:0;margin:0;
       padding:8px 8px calc(8px + env(safe-area-inset-bottom));z-index:50;background:var(--surface);border-radius:17px 17px 0 0;
       box-shadow:0 -4px 22px var(--shadow);border:1px solid var(--hairline)}
-    #step3,#step4,#step5{scroll-margin-top:6px}
+    #planBar,#step3,#step4,#step5{scroll-margin-top:6px}
     html{scroll-padding-bottom:88px}
     .dish-toggle{padding:12px;font-size:14px}
     .log-meal{gap:15px}
@@ -1188,6 +1191,11 @@
 .dp-dialog .dp-controls label{min-width:0}
 .dp-dialog .dp-controls select{max-width:min(61vw,20rem)}
 .dp-dialog .dp-actions{margin-top:.8rem}
+/* Порція й кнопки вибору страви лишаються на екрані, коли список довший за вікно. */
+.dp-dialog .dp-sticky{position:sticky;bottom:-1.2rem;z-index:2;display:flex;flex-wrap:wrap;gap:.5rem .8rem;margin:.8rem -1.2rem -1.2rem;padding:.7rem 1.2rem 1rem;background:var(--surface);border-top:1px solid var(--hairline)}
+.dp-sticky>label:not([hidden]){display:grid;gap:.3rem;flex:1 1 9rem;align-content:start}
+.dp-sticky>label input,.dp-sticky>label select{width:100%}
+.dp-dialog .dp-sticky .dp-actions{flex:1 1 100%;margin-top:0}
 body[data-meal-planner]:not([data-meal-planner=pro]) :is(#dailyBrief,#step3>details.pro-only,#undoPlan,#reviewPlan,#weekReview,#btnAutoFit,#step3 .nv-actions,#poolWarn,#daySummary,#autoFitMsg,#mealsWrap,#openPersonal,#previewPlan,#step4>.step-tag,#step4>h2,#step4>.nv-check,#step4>.hint:not(#dpLegacyNote),#shopDetails,#step4 .coach-tool,#btnPrint,#btnCopyShop,#btnShareClient,#btnShare){display:none!important}
 
 .dp-simple{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.7rem .85rem;border:1px solid var(--hairline);border-radius:12px}
@@ -1239,9 +1247,9 @@ body[data-meal-planner]:not([data-meal-planner=pro]) #btnMode { display:none!imp
 .dp-ellipsis { min-width:42px; }
 .dp-completion { margin-top:.55rem; }
 .dp-completion ul { padding-inline-start:1.1rem; }
-#dpUnitControl[hidden], #dpSettingsLink { display:none; }
+#dpUnitControl[hidden], #clientNav #dpSettingsLink { display:none; }
 body[data-screen="menu"][data-personal="true"]:not([data-meal-planner="pro"]) #clientNav { display:flex; }
-body[data-personal="true"]:not([data-meal-planner="pro"]) #dpSettingsLink { display:grid; }
+body[data-personal="true"]:not([data-meal-planner="pro"]) #clientNav #dpSettingsLink { display:grid; }
 .dp-card .dp-actions button { min-height:38px; }
 @media (max-width: 380px){#clientNav a{font-size:11.5px}.dp-card .dp-actions{flex-wrap:wrap}}
 
@@ -1388,8 +1396,9 @@ body[data-personal="true"]:not([data-meal-planner="pro"]) #dpSettingsLink { disp
   .dp-meals { gap:.75rem; }
 }
 @media (max-width:600px){
-  #planBar { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; padding-bottom:4px; margin:8px 0; }
-  #planBar>* { flex:0 0 auto; }
+  #planBar { flex-wrap:wrap; margin:8px 0; }
+  #planBar>.btn { flex:1 1 auto; }
+  #planBar #saveStatus { flex:1 0 100%; }
   #planBar #saveStatus:empty { display:none; }
   .dp-day-intro .dp-energy { padding:.45rem .65rem; }
   .dp-day-intro .dp-energy strong { font-size:1.2rem; line-height:1.2; }

@@ -75,3 +75,18 @@ Object.assign(window.NUTRI_EN,{
   "Спосіб заміни":"Replacement mode","Замінити лише продукт":"Replace this food only",
   "Збалансувати весь прийом їжі":"Rebalance the whole meal","Скласти меню":"Create menu"
 });
+
+/* v98: підписи, що лишалися українською в англійській версії */
+Object.assign(window.NUTRI_EN, {
+  "Меню":"Menu","Налаштування":"Settings","необов’язково":"optional","Режим меню":"Menu mode","Режим конструктора":"Builder mode",
+  "Меню для NutriSnap":"Menu for NutriSnap","↺ Обнулити дані й почати з нуля":"↺ Clear all data and start over",
+  "Згенерувати тиждень":"Generate the week","Обрати страву":"Choose a dish","Пошук":"Search","Популярні":"Popular","Нещодавні":"Recent",
+  "Улюблені":"Favorites","Усі":"All","+ Свій рецепт":"+ My recipe","Штуки":"Pieces","Зберегти страву":"Save dish","Мій рецепт":"My recipe",
+  "Вкажіть вагу всіх інгредієнтів і фактичний вихід після приготування.":"Enter the weight of every ingredient and the actual cooked yield.",
+  "Вихід готової страви, г":"Cooked yield, g","+ Інгредієнт":"+ Ingredient","Зберегти рецепт":"Save recipe",
+  "PDF, щоденник і клієнтські посилання наразі працюють з окремим меню в професійному режимі.":"PDF, diary and client links currently work with the separate menu in professional mode.",
+  "Кількість":"Amount","Зберегти":"Save","Вистачає на план":"Enough for the plan",
+  "Подивитись очима клієнта":"View as the client","Повернутись у режим спеціаліста":"Back to specialist mode","Варіанти заміни":"Swap options",
+  "Напр., 30":"e.g. 30","Напр., 168":"e.g. 168","Напр., 70":"e.g. 70","Плов, сирники, борщ":"Pilaf, syrnyky, borscht",
+  "Те саме, що «Тип харчування: Вегетаріанське»":"Same as “Diet type: Vegetarian”"
+});

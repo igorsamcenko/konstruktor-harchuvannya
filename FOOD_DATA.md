@@ -30,6 +30,17 @@ USDA FoodData Central SR Legacy reference values reviewed on 2026-12-01. Sodium 
 
 Each daily quality card reports how many nonzero portions use an estimated value for that metric. Explicit values on other legacy records can still be approximations. Brand-specific ingredients and cross-contact are outside the preset data. Built-in dietary exclusions are recorded on individual products and recipes under `excludes`.
 
+## Records corrected on 2026-12-25
+
+These older records had more fibre than total carbohydrate, which cannot be. Their energy, protein, fat, carbohydrate and fibre now follow USDA SR Legacy. Values were read through a copy of the USDA table, not on the FDC site itself.
+
+| Product ID | Food | Source |
+| --- | --- | --- |
+| `f07` | Hazelnuts or filberts | USDA FDC 170581 |
+| `f11` | Flaxseed | USDA FDC 169414 |
+| `v11` | Spinach, raw | USDA FDC 168462 |
+| `v12` | White mushrooms, raw | USDA FDC 169251 |
+
 ## Records added on 2026-12-16
 
 Values per 100 g were read on 2026-12-16. `cb` is carbohydrate by difference. Each record also carries its source in `source`.

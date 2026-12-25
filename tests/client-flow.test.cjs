@@ -1269,6 +1269,65 @@ async function main(){
     assert.deepEqual(errors,[]);
     console.log('v96: client link autosave, reload, reset to start and no overwrite of another saved plan passed');
 
+    // v98: profile limits, client preview, phone layout, picker buttons and English.
+    const v98=await browser.newPage({viewport:{width:1280,height:712}});
+    v98.on('pageerror',e=>errors.push(e));
+    await v98.addInitScript(()=>{window.confirm=()=>true;window.alert=()=>{};});
+    await v98.goto(url);await v98.locator('#forClient').click();
+    assert.match(await v98.locator('#bmiRow').innerText(),/—/,'an empty profile shows no BMI');
+    assert(!/24,8/.test(await v98.locator('#bmiRow').innerText()));
+    await v98.locator('#fHeight').fill('99999');await v98.locator('#fHeight').blur();
+    assert.equal(await v98.locator('#fHeight').inputValue(),'99999','the typed number is not replaced silently');
+    assert.match(await v98.locator('#fHeightError').innerText(),/від 120 до 220 см/);
+    await v98.locator('#fAge').fill('35');await v98.locator('#fAge').blur();
+    await v98.locator('#fWeight').fill('65');await v98.locator('#fWeight').blur();
+    await v98.locator('#wizardNext').click();
+    assert.match(await v98.locator('#wizardTitle').innerText(),/^1 \/ 3/,'the profile waits for a valid height');
+    await v98.locator('#fHeight').fill('168');await v98.locator('#fHeight').blur();
+    assert.equal(await v98.locator('#fHeightError').innerText(),'');
+    const tops98=await v98.evaluate(()=>['fWeight','fWaist'].map(id=>document.getElementById(id).getBoundingClientRect()).map(r=>Math.round(r.bottom-r.top)));
+    assert(Math.abs(tops98[0]-tops98[1])<=2);
+    for(let i=0;i<3;i++)await v98.locator('#wizardNext').click();
+    if(!await v98.locator('#shopList li').count())await v98.locator('#btnGenWeek').click();
+    const shop98=await v98.locator('#shopList').textContent();
+    assert(!/Картопля варена|Рис варений|Гречка варена|Макарони варені/.test(shop98),'nothing boiled on the shopping list');
+    await v98.locator('#previewPlan').click();
+    assert(!await v98.locator('#dpSettingsLink').isVisible(),'the client does not see the settings tab');
+    await v98.waitForTimeout(700);
+    assert(await v98.evaluate(()=>{const b=document.getElementById('leavePreview').getBoundingClientRect();
+      return document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.id==='leavePreview';}),'the way back to the editor is not covered');
+    await v98.setViewportSize({width:375,height:812});
+    assert(await v98.evaluate(()=>[...document.querySelectorAll('#dayTabs button')].every(b=>{const r=b.getBoundingClientRect();return r.width>0&&r.right<=innerWidth;})),'all seven days fit a 375 px phone');
+    await v98.locator('#leavePreview').click();
+    assert(await v98.evaluate(()=>{const bar=document.getElementById('planBar');
+      return bar.scrollWidth<=bar.clientWidth+1&&[...bar.querySelectorAll('.btn')].filter(b=>b.offsetParent).every(b=>b.getBoundingClientRect().right<=innerWidth);}),'no cut buttons above the menu');
+    assert(await v98.evaluate(()=>{const h=[...document.querySelectorAll('.wform input')].map(x=>x.getBoundingClientRect().height);return Math.max(...h)-Math.min(...h)<=1;}),'weight form fields share one height');
+    assert(await v98.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    const p98=await browser.newPage({viewport:{width:1280,height:712}});
+    p98.on('pageerror',e=>errors.push(e));
+    await p98.goto(url);await p98.locator('#forMe').click();await fillBasics(p98);
+    for(let i=0;i<3;i++)await p98.locator('#wizardNext').click();
+    assert(await p98.locator('#clientNav').isVisible()&&await p98.locator('#dpSettingsLink').isVisible(),'the personal mode keeps its settings tab');
+    await p98.evaluate(()=>{state.dishDraft.days=Array.from({length:7},()=>({}));dishPlanner.render();});
+    await p98.locator('[data-dp=pick][data-mid=l]').first().click();
+    for(const height of [712,600]){
+      await p98.setViewportSize({width:1280,height});
+      assert(await p98.evaluate(()=>[...document.querySelectorAll('#dpChoose [type=submit],#dpChoose [name=grams]')].every(el=>{
+        const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));})),
+        'portion and save stay on screen at '+height+' px');
+    }
+    await p98.locator('#dpChooseCancel').click();
+    await p98.locator('#btnLang').click();
+    await p98.waitForTimeout(300);
+    const left98=await p98.evaluate(()=>{
+      const out=[],walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+      while(walker.nextNode()){const n=walker.currentNode;if(/[А-Яа-яІіЇїЄєҐґ]/.test(n.nodeValue)&&!/^(SCRIPT|STYLE)$/.test(n.parentElement.tagName))out.push(n.nodeValue.trim());}
+      return out;
+    });
+    assert.deepEqual(left98,[],'no Ukrainian text is left in the English version');
+    assert.deepEqual(errors,[]);
+    console.log('v98: profile limits, client preview, 375 px layout, picker buttons and English texts passed');
+
   } finally {
     await browser.close();
   }

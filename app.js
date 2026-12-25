@@ -740,7 +740,7 @@ function calcTargets(){
 
   const result={ bmr:Math.round(bmr), bmrBase:Math.round(bmrBase), tdee:Math.round(tdee), estTdee:Math.round(estTdee), tdeeCalibrated, kcal:Math.round(kcal),
            prot, fat, carb, fib, clamped, belowBmr:kcal<bmr, fatLifted, fatMin, protTrimmed, proteinCapped, protMax,
-           calcW:cw, adjusted, bmi:bmiOf(pr), pace, realRate, conflict };
+           calcW:cw, adjusted, bmi:bmiOf(pr), pace, realRate, conflict, minK };
   if(state.ui.locked&&state.issued){
     Object.assign(result,state.issued,{conflict:false,belowBmr:false,clamped:false});
     result.pace={dir:state.issued.dir,rate:state.issued.realRate};
@@ -1585,6 +1585,19 @@ function withinLimit(p,current){
 }
 function planBlock(t=calcTargets()){
   if(medicalSafety().blocked)return say('Розрахунок призупинено. Перевірте анкету та медичні обмеження.','Planning paused. Review the profile and health screening.');
+  if(t.conflict&&t.minK&&t.kcal<=t.minK){
+    const num=x=>String(Math.round(x)).replace(/(\d)(\d{3})$/,window.nutriLanguage==='en'?'$1,$2':'$1\u00a0$2');
+    const need=num(t.tdee),min=num(t.minK);
+    if(state.settings.offset<0&&t.tdee>t.minK&&t.pace.dir>=0)
+      return say(`Поправка до плану опускає меню нижче ${min} ккал на день. Скасуйте її або зменште.`,`The plan adjustment takes the menu below ${min} kcal a day. Undo or reduce it.`);
+    if(t.tdee>=t.minK&&t.pace.dir<0&&t.kcal>=t.tdee)
+      return say(`Ваші витрати становлять близько ${need} ккал на день, а менше ніж ${min} ккал застосунок не планує. Для схуднення тут не лишається місця. Оберіть підтримку ваги або порадьтеся з лікарем чи дієтологом.`,
+        `You use about ${need} kcal a day, and the app does not plan below ${min} kcal. That leaves no room for weight loss. Choose maintenance or talk to a doctor or dietitian.`);
+    if(t.tdee<=t.minK)return say(`За цими даними ви витрачаєте близько ${need} ккал на день. Меню менше ніж на ${min} ккал застосунок не складає, бо в ньому важко вмістити всі потрібні поживні речовини. `,
+        `By these numbers you use about ${need} kcal a day. The app does not build menus below ${min} kcal because it is hard to fit all the nutrients you need. `)+
+      (t.tdeeCalibrated?say('Перевірте число в полі «Фактична підтримка». Якщо воно правильне, порадьтеся з лікарем або дієтологом.','Check the number in “Actual maintenance”. If it is right, talk to a doctor or dietitian.'):
+        say('Перевірте вік, зріст, вагу й активність. Якщо все правильно, порадьтеся з лікарем або дієтологом.','Check age, height, weight and activity. If they are right, talk to a doctor or dietitian.'));
+  }
   if(t.conflict)return say('Ціль суперечить розрахунковим витратам або межам плану. Перевірте підтримку й темп.','Energy target conflicts with the plan. Review maintenance and pace.');
   return '';
 }
@@ -1679,9 +1692,18 @@ function shoppingTotals(expand=state.settings.ingredients){
   }
   return totals;
 }
+/* Для магазину варене рахуємо сирим або сухим і складаємо з таким самим продуктом. */
+function shoppingToBuy(){
+  const buy=new Map();
+  for(const [id,g] of shoppingTotals()){
+    const [target,ratio]=BUY_AS[id]||[id,1];
+    buy.set(target,(buy.get(target)||0)+g*ratio);
+  }
+  return buy;
+}
 function grocery(id){
   const extra=KITCHEN[id];
-  return prodById(id)||(extra&&{i:id,c:'dish',n:say(extra[0],extra[1]),supply:true});
+  return prodById(id)||(extra&&{i:id,c:id==='potato'?'carb':'dish',n:say(extra[0],extra[1]),supply:true});
 }
 function applyCorrection(delta){
   const t=calcTargets(),fb=weightFeedback(state.weights,t);
@@ -2730,7 +2752,7 @@ function renderShop(){
   if(reason){
     byId('shopCount').textContent=reason;byId('shopList').innerHTML='';byId('printView').innerHTML='';return;
   }
-  const agg = shoppingTotals();
+  const agg = shoppingToBuy();
   const cats = Object.keys(CATS).sort((a,b)=>CATS[a].order-CATS[b].order);
   const groups = cats.map(c=>{
     const items = [...agg.entries()]
@@ -2752,7 +2774,7 @@ function renderShop(){
 }
 function shoppingListText(){
   const tr = (uk,en) => window.nutriT ? nutriT(uk,en) : uk;
-  const agg = shoppingTotals();
+  const agg = shoppingToBuy();
   const cats = Object.keys(CATS).sort((a,b)=>CATS[a].order-CATS[b].order);
   const unitMap = {'шт.':'pcs','скиб.':'slices','ст. л.':'tbsp','мірн.':'scoop','батончик':'bar','пач.':'pack','порц.':'serving','плитка':'bar','банка':'can','пляшка':'bottle','склянка':'glass','стік':'stick'};
   const lines = [];
@@ -3035,7 +3057,7 @@ function buildPrintView(){
   }
 
   /* список покупок */
-  const agg = shoppingTotals();
+  const agg = shoppingToBuy();
   const cats = Object.keys(CATS).sort((a,b)=>CATS[a].order-CATS[b].order);
   html += `<h3>Список покупок на тиждень</h3><div class="shopcols">` + cats.map(c=>{
     const items = [...agg.entries()].map(([id,g])=>({p:grocery(id),g}))
@@ -3314,11 +3336,30 @@ function bindProfileNumber(id, key, lo, hi, fb, nullable=false){
     else renderAll();
   });
   el.addEventListener('blur', ()=>{
+    const typed=String(el.value).replace(',', '.').trim();
     sanitizeProfile();
     syncFormFromState();
     if(key==='waist'){ renderTargets(); saveLocal(); }
     else renderAll();
+    showRangeError(el,typed,lo,hi,key);
   });
+}
+/* Число поза межами не підміняємо мовчки: лишаємо його в полі й пояснюємо, що виправити. */
+const RANGE_NAMES={age:['Вік','Age','років','years'],height:['Зріст','Height','см','cm'],weight:['Вага','Weight','кг','kg'],waist:['Талія','Waist','см','cm']};
+function rangeText(key,lo,hi){
+  const [uk,en,u,eu]=RANGE_NAMES[key];
+  return say(`${uk} має бути від ${lo} до ${hi} ${u}. Перевірте число.`,`${en} must be between ${lo} and ${hi} ${eu}. Check the number.`);
+}
+function showRangeError(el,typed,lo,hi,key){
+  const box=byId(el.id+'Error'), n=Number(typed), bad=typed!==''&&!(n>=lo&&n<=hi);
+  if(bad)el.value=typed;
+  el.setAttribute('aria-invalid',String(bad));
+  if(box)box.textContent=bad?rangeText(key,lo,hi):'';
+  if(!bad)return;
+  if(key==='waist'){ state.profile.waist=null; renderTargets(); saveLocal(); return; }
+  if(key==='age')return;
+  state.profile.blank=[...new Set([...(state.profile.blank||[]),key])];
+  renderTargets();
 }
 bindProfileNumber('fAge', 'age', 18, 90, 30);
 bindProfileNumber('fHeight', 'height', 120, 220, 168);
@@ -4395,7 +4436,7 @@ function beginWizard(self,fresh=false){
   clearTimeout(saveTimer);
   if(localPersistenceEnabled&&!importedFromLink)persistLocalSnapshot();
   /* Нова анкета починається з порожніх віку, зросту й ваги, щоб меню не склалося на чужі цифри. */
-  if(fresh&&!importedFromLink){ state.profile.blank=[...BASIC_FIELDS]; syncFormFromState(); }
+  if(fresh&&!importedFromLink){ state.profile.blank=[...BASIC_FIELDS]; syncFormFromState(); renderBmi(calcTargets()); }
   wizard={fresh,page:1,prior:JSON.stringify(state),before:profileTargets()};
   personal=self;
   document.body.dataset.screen='profile';
@@ -4459,8 +4500,9 @@ byId('wizardBack').onclick=()=>{
 };
 byId('wizardNext').onclick=()=>{
   if(wizard.page===1&&state.profile.blank?.length){
-    byId('formAlert').textContent=say('Укажіть вік, зріст і вагу.','Enter your age, height and weight.');
-    byId({age:'fAge',height:'fHeight',weight:'fWeight'}[state.profile.blank[0]]).focus();return;
+    const field=byId({age:'fAge',height:'fHeight',weight:'fWeight'}[state.profile.blank[0]]);
+    byId('formAlert').textContent=byId(field.id+'Error')?.textContent||say('Укажіть вік, зріст і вагу.','Enter your age, height and weight.');
+    field.focus();return;
   }
   if(wizard.page===1&&(state.profile.ageRestricted||state.profile.age==null||state.profile.age>90)){
     byId('formAlert').textContent=say('Укажіть вік від 18 до 90 років.','Enter an age between 18 and 90.');

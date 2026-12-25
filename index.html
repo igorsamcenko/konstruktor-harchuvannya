@@ -20,7 +20,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" type="image/png" href="./icon-192.png">
 <title>Конструктор програми харчування</title>
-<link rel="stylesheet" href="./styles.css?v=94">
+<link rel="stylesheet" href="./styles.css?v=98">
 </head>
 <body data-screen="welcome">
 <header class="app">
@@ -82,16 +82,16 @@
       </div>
     </fieldset>
     <label class="f">Вік, років
-      <input type="number" id="fAge" min="18" max="90" placeholder="Напр., 30" required>
+      <input type="number" id="fAge" min="18" max="90" placeholder="Напр., 30" required aria-describedby="fAgeError"><small class="field-error" id="fAgeError" role="alert"></small>
     </label>
     <label class="f">Зріст, см
-      <input type="number" id="fHeight" min="120" max="220" placeholder="Напр., 168" required>
+      <input type="number" id="fHeight" min="120" max="220" placeholder="Напр., 168" required aria-describedby="fHeightError"><small class="field-error" id="fHeightError" role="alert"></small>
     </label>
     <label class="f">Вага, кг
-      <input type="number" id="fWeight" min="35" max="250" step="0.5" placeholder="Напр., 70" required>
+      <input type="number" id="fWeight" min="35" max="250" step="0.5" placeholder="Напр., 70" required aria-describedby="fWeightError"><small class="field-error" id="fWeightError" role="alert"></small>
     </label>
-    <label class="f">Обхват талії, см <span class="opt">необов'язково</span>
-      <input type="number" id="fWaist" min="50" max="200" step="1" placeholder="—">
+    <label class="f"><span>Обхват талії, см <span class="opt">необов’язково</span></span>
+      <input type="number" id="fWaist" min="50" max="200" step="1" placeholder="—" aria-describedby="fWaistError"><small class="field-error" id="fWaistError" role="alert"></small>
     </label>
     <label class="f" style="grid-column:span 2">Склад тіла <span class="opt coach-label">оцінює спеціаліст</span>
       <span class="muscular-choice"><input type="checkbox" id="fMuscular">
@@ -258,7 +258,7 @@
         </select>
         <span class="hint">Компактний режим зменшує об’єм овочів і фруктів, але зберігає цільові калорії та БЖВ.</span>
       </label>
-      <label class="f">Фактична підтримка, ккал <span class="opt">необов’язково</span>
+      <label class="f"><span>Фактична підтримка, ккал <span class="opt">необов’язково</span></span>
         <input type="number" id="sCustomTdee" min="1000" max="6500" step="50" placeholder="Авто">
         <span class="hint">Залиште порожнім для формули або вкажіть реальну підтримку з досвіду.</span>
       </label>
@@ -365,9 +365,9 @@
       <div class="dp-actions" id="dpSearchFilters"><button type="button" class="btn" data-filter="popular">Популярні</button><button type="button" class="btn" data-filter="recent">Нещодавні</button><button type="button" class="btn" data-filter="favorites">Улюблені</button><button type="button" class="btn" data-filter="all">Усі</button></div>
       <select name="food" hidden aria-hidden="true" tabindex="-1"></select><p id="dpSelected" aria-live="polite"></p>
       <button type="button" class="btn" id="dpNewRecipe">+ Свій рецепт</button>
-      <label id="dpUnitControl" hidden>Одиниця <select name="measure"><option value="mass">г</option><option value="unit">Штуки</option></select><small id="dpUnitSize"></small></label>
+      <div class="dp-sticky"><label id="dpUnitControl" hidden>Одиниця <select name="measure"><option value="mass">г</option><option value="unit">Штуки</option></select><small id="dpUnitSize"></small></label>
       <label>Порція <span id="dpGramLabel">г</span> <input type="number" name="grams" min="1" max="1500" inputmode="numeric" required></label>
-      <div class="dp-actions"><button type="button" class="btn" id="dpChooseCancel">Скасувати</button><button type="submit" class="btn primary">Зберегти страву</button></div>
+      <div class="dp-actions"><button type="button" class="btn" id="dpChooseCancel">Скасувати</button><button type="submit" class="btn primary">Зберегти страву</button></div></div>
     </form>
   </dialog>
   <dialog id="dpRecipeDialog" class="dp-dialog" aria-labelledby="dpRecipeTitle">
@@ -467,7 +467,7 @@
   <div class="wform">
     <label class="f">Дата<input type="date" id="wDate"></label>
     <label class="f">Вага, кг<input type="number" id="wKg" min="30" max="300" step="0.1" placeholder="70.5"></label>
-    <label class="f">Талія, см <span class="opt">необов’язково</span><input type="number" id="wWaist" min="40" max="250" step="0.1" placeholder="82"></label>
+    <label class="f"><span>Талія, см <span class="opt">необов’язково</span></span><input type="number" id="wWaist" min="40" max="250" step="0.1" placeholder="82"></label>
     <button class="btn primary" id="btnAddW" style="height:38px">Додати запис</button>
   </div>
   <div class="wsum" id="wSummary"></div>
@@ -632,10 +632,10 @@
   </form>
 </dialog>
 <div id="printView"></div>
-<script src="./food-data.js?v=88"></script>
-<script src="./dish-planner.js?v=97"></script>
-<script src="./app.js?v=97"></script>
-<script src="./i18n-ui.js?v=92"></script>
+<script src="./food-data.js?v=98"></script>
+<script src="./dish-planner.js?v=98"></script>
+<script src="./app.js?v=98"></script>
+<script src="./i18n-ui.js?v=98"></script>
 <script src="./i18n-safety.js?v=92"></script>
 <script src="./i18n-foods-1.js?v=55"></script>
 <script src="./i18n-foods-2.js?v=59"></script>
@@ -644,6 +644,6 @@
 <script src="./i18n-adaptive.js?v=55"></script>
 <script src="./i18n-checkin.js?v=55"></script>
 <script src="./i18n-weighing.js?v=55"></script>
-<script src="./i18n.js?v=92"></script>
+<script src="./i18n.js?v=98"></script>
 </body>
 </html>

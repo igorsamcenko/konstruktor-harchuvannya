@@ -15,14 +15,14 @@ const exportLine = '  return {snapDay,sanitize,render,activeMode,initialize,wiza
 if (end < 0 || !planner.includes(exportLine))
   throw new Error('Змінилася структура app.js або dish-planner.js. Перевірте межі функцій.');
 planner = planner.replace(exportLine,
-  '  return {sanitize,setMode:mode=>{draft().mode=mode;},_:{buildDays,dayStatus,planTargets,total,get,rows,idsOf,swapOptions,vegGrams,qualityOf,oilyFishServings,omegaHtml,avoidPlaces,replaceAvoided}};');
+  '  return {sanitize,setMode:mode=>{draft().mode=mode;},_:{buildDays,dayStatus,planTargets,total,get,rows,idsOf,swapOptions,vegGrams,qualityOf,oilyFishServings,omegaHtml,avoidPlaces,replaceAvoided,buyRows,toBuy}};');
 
 const source = [
   'let seed=1; Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);',
   read('food-data.js'), app.slice(0, end),
   'function pickerProductName(p){return p.n;} const isClient=()=>state.ui&&state.ui.mode==="client";',
   planner,
-  'globalThis.H={get state(){return state},set state(v){state=v},DEFAULT_STATE,migrateSettings,sanitizeProfile,calcTargets,setPresetState,prodById,getPlan,dishPlanner,qualityLimits,weekday,monday,mergeTastes,setFavorites,genWeek,setSeed:s=>{seed=s>>>0}};'
+  'globalThis.H={get state(){return state},set state(v){state=v},DEFAULT_STATE,migrateSettings,sanitizeProfile,calcTargets,planBlock,PRODUCTS,BUY_AS,setPresetState,prodById,getPlan,dishPlanner,qualityLimits,weekday,monday,mergeTastes,setFavorites,genWeek,setSeed:s=>{seed=s>>>0}};'
 ].join('\n');
 const context = {console, window:{nutriLanguage:'uk'}, setTimeout, clearTimeout, alert(){}, confirm:()=>true,
   localStorage:{getItem:()=>null, setItem(){}, removeItem(){}},
@@ -265,6 +265,54 @@ for (const profile of [
   report.avoidReplace = {id, before, after:count(id), most};
   assert(count(id) < before, 'the avoided dish is replaced');
   assert.equal(count(id), 0, 'the avoided dish is replaced in every open meal');
+}
+
+// 12a. Shopping, food data and block reasons (v98).
+{
+  for (const p of H.PRODUCTS) assert((p.fb || 0) <= p.cb + 1e-9, p.n+': fibre is part of carbohydrate, so it cannot exceed it');
+  week({kcal:2000, meals:4});
+  const draft = H.state.dishDraft;
+  draft.pantry = [];draft.amounts = {};
+  draft.days = Array.from({length:7}, () => ({}));
+  draft.days[0].l = [{id:'c11', g:200}];
+  draft.days[1].l = [{id:'c11', g:100}];
+  let rows = D.buyRows();
+  assert(!rows.some(x => H.BUY_AS[x.p.i]), 'the shopping list has no boiled food that is sold raw or dry');
+  assert.equal(Math.round(rows.find(x => x.p.i === 'potato').g), 318, 'boiled potatoes are counted as raw');
+  draft.pantry = ['potato'];
+  assert(!D.toBuy().some(([p]) => p.i === 'potato'), 'raw potatoes at home cover boiled ones in the menu');
+  draft.pantry = ['c11'];
+  assert(!D.toBuy().some(([p]) => p.i === 'potato'), 'boiled potatoes marked in an older save still count');
+  draft.pantry = ['potato'];draft.amounts = {potato:118};
+  assert.equal(Math.round(D.toBuy().find(([p]) => p.i === 'potato')[1]), 200, 'a partial raw supply reduces what to buy');
+  let lists = 0;
+  for (const [kcal, sex] of [[1500, 'f'], [1700, 'f'], [2000, 'f']]) {
+    const {targets, days} = week({kcal, sex, weight:62, height:168, meals:4});
+    days.forEach((day, di) => H.getPlan().filter(m => m.id !== 'sw').forEach(m => {
+      const seen = new Map();
+      for (const x of D.swapOptions(day, m, di, targets)) {
+        lists++;
+        const key = [...new Set(x.entries.flatMap(r => Object.keys(D.get(r.id).recipe?.parts || {[r.id]:1})))].sort().join('+');
+        const plain = x.entries.every(r => !D.get(r.id).recipe);
+        assert(!seen.has(key) || !plain && !seen.get(key), 'the same food is offered once: '+x.title);
+        seen.set(key, plain);
+      }
+    }));
+  }
+  assert(lists > 100);
+  const reason = (profile, customTdee) => {
+    H.state = H.DEFAULT_STATE();
+    Object.assign(H.state.profile, profile);H.state.settings.customTdee = customTdee;
+    H.migrateSettings();H.sanitizeProfile();
+    return H.planBlock(H.calcTargets());
+  };
+  const small = {sex:'f', age:75, height:150, weight:42, lifestyle:0, training:0};
+  assert.match(reason({...small, goal:'maintain'}, null), /1\u00a0200 ккал/, 'the block names the minimum');
+  assert.match(reason({...small, goal:'maintain'}, null), /лікарем або дієтологом/, 'the block says what to do next');
+  assert.match(reason({sex:'f', age:35, height:168, weight:60, goal:'maintain'}, 1000), /Фактична підтримка/);
+  assert.match(reason({sex:'f', age:35, height:168, weight:60, goal:'loss'}, 1200), /Оберіть підтримку/);
+  assert.equal(reason({sex:'f', age:35, height:168, weight:60, goal:'maintain'}, 1200), '');
+  report.shopping = {lists};
 }
 
 // 13. One «Подобається / Не пропонувати» list for both modes (v94).

@@ -1441,6 +1441,22 @@ const dishPlanner = (() => {
       return need?[[p,need]]:[];
     });
   }
+  /* Список для магазину: варене перераховуємо в сире чи сухе й складаємо з таким самим продуктом.
+     need — скільки докупити з урахуванням запасів обох видів. */
+  function buyRows(){
+    const map=new Map();
+    for(const [id,g] of weeklyCart()){
+      if(!(ingredient(id)||get(id)))continue;
+      const [target,ratio]=BUY_AS[id]||[id,1];
+      if(!map.has(target))map.set(target,{p:ingredient(target)||get(target),g:0,cooked:0,own:0,ids:[]});
+      const row=map.get(target);
+      row.ids.push(id);row.g+=g*ratio;
+      if(id===target)row.own+=g;else row.cooked+=shortage(id,g)*ratio;
+    }
+    return [...map].map(([target,row])=>({...row,need:shortage(target,row.own+row.cooked),
+      stocked:[target,...row.ids].some(pantryHas)})).sort((a,b)=>name(a.p).localeCompare(name(b.p)));
+  }
+  const toBuy=()=>buyRows().filter(x=>x.need).map(x=>[x.p,x.need]);
   const pieceWeight=id=>({p18:55,v01:100,v02:120,r01:150,r02:120})[id]||0;
   const quantityUnit=id=>pieceWeight(id)?tr('шт.','pcs'):unit(ingredient(id));
   function quantityText(id){
@@ -1808,10 +1824,20 @@ const dishPlanner = (() => {
       if(entries.every(r=>valid(get(r.id))))add(entries,entries.slice(0,2).map(r=>name(get(r.id))).join(' + '));
     }
 
-    const arr=[...seen.values()].sort((a,b)=>{
+    const arr=[], sorted=[...seen.values()].sort((a,b)=>{
       if(useStock){const zero=Number(!b.missing.length)-Number(!a.missing.length); if(zero)return zero;}
       return a.taste-b.taste+a.fit-b.fit+(useStock?(a.missing.length-b.missing.length)*.035:(a.partsCount-b.partsCount)*.006);
     });
+    /* «Грецький йогурт із бананом» і «Йогурт грецький 2% + Банан» — та сама їжа. Лишаємо першу.
+       Дві справжні страви з однаковим складом (різне приготування) не чіпаємо. */
+    const made=new Map();
+    for(const x of sorted){
+      const k=[...new Set(x.entries.flatMap(r=>partsOf(get(r.id))))].sort().join('/');
+      const plain=x.entries.every(r=>!get(r.id).recipe), same=made.get(k);
+      if(same&&(plain||same.plain))continue;
+      if(!same)made.set(k,{plain});
+      arr.push(x);
+    }
     /* Спершу лише заміни, після яких день лишається «Готовим»: найкраща за балансом, з того, що є вдома, і найшвидша.
        Інші варіанти показуємо окремо з попередженням. */
     const green=arr.filter(x=>x.level==='green'), picked=[], LIMIT=5;
@@ -2105,7 +2131,7 @@ const dishPlanner = (() => {
   }
   function stockHtml(){
     const d=draft(), chosen=scope();
-    const list=shopping(),short=purchases(list), count=list.length;
+    const list=buyRows(),short=toBuy(), count=list.length;
     const status=d.stockChanged?tr('Запаси змінено. Оновіть потрібні дні.','Supplies changed. Refresh selected days.'):
       d.pantry.length&&count?tr('У плані з запасів ','From pantry ')+(count-short.length)+' / '+count+
         (short.length?tr(' · докупити ',' · buy ')+short.length:tr(' · без покупок',' · no shopping')):'';
@@ -2131,7 +2157,7 @@ const dishPlanner = (() => {
         const {days}=buildDays(indices,true,t);
         d.pantry=supplies;
         const status=indices.map(i=>dayStatus(days[i],i,t).level);
-        return {key,days,indices,buy:purchases(),ready:status.filter(x=>x==='green').length,
+        return {key,days,indices,buy:toBuy(),ready:status.filter(x=>x==='green').length,
           incomplete:status.filter(x=>x==='red').length};
       };
       let best=trial(['d02','p20','c04','f04','r01','f02','c01','p01','v01','v02','p09','c02','vp13','vp07']);
@@ -2159,7 +2185,7 @@ const dishPlanner = (() => {
   }
   function stockWarning(day,incomplete){
     if(!onlyHome())return '';
-    const buy=purchases(), indices=scope(), t=calcTargets();
+    const buy=toBuy(), indices=scope(), t=calcTargets();
     const ready=indices.filter(i=>dayStatus(draft().days[i],i,t).level==='green').length;
     if(!incomplete&&!buy.length&&ready===indices.length)return '';
     return '<div class="notice dp-stock-warning">'+tr('Лише з наявного. Збалансовані дні — ','Stock only. Balanced days — ')+ready+' / '+indices.length+'. '+
@@ -2448,12 +2474,12 @@ const dishPlanner = (() => {
     if(can)bindStock(box.querySelector('.dp-home'),false);
     box.querySelector('.dp-home')?.addEventListener('toggle',e=>{if(e.target.isConnected)stockOpen=e.target.open;});
     box.querySelector('.dp-menu-options')?.addEventListener('toggle',e=>{if(e.target.isConnected)menuOptionsOpen=e.target.open;});
-    const list=shopping(), buy=purchases(list), week=can&&draft().days.some(d=>idsOf(d).length)?weekStatus(full):null;
+    const list=buyRows(), buy=toBuy(), week=can&&draft().days.some(d=>idsOf(d).length)?weekStatus(full):null;
     const pantry=draft().pantry.map(ingredient).filter(Boolean);
     byId('dpShopping').innerHTML='<h3>'+tr('Покупки для плану зі страв','Dish-plan shopping')+'</h3>'+
       '<p class="hint">'+tr('Потрібно купити: ','To buy: ')+buy.length+' / '+list.length+tr(' позицій плану',' planned items')+'</p>'+
-      (list.length?'<ul class="dp-shopping">'+list.map(([p,g])=>'<li><label><input type="checkbox" data-dp-stock="'+escape(p.i)+'"'+(!shortage(p.i,g)?' checked':'')+
-        '> <span>'+escape(name(p))+'</span></label><b>'+buyPortion(p,g)+(pantryHas(p.i)&&shortage(p.i,g)?'<small class="fr-need">'+tr('Докупити ','Buy ')+buyPortion(p,shortage(p.i,g))+'</small>':'')+'</b></li>').join('')+'</ul>'+
+      (list.length?'<ul class="dp-shopping">'+list.map(({p,g,ids,need,stocked})=>'<li><label><input type="checkbox" data-dp-stock="'+escape(p.i)+'" data-dp-stock-ids="'+escape(ids.join(' '))+'"'+(!need?' checked':'')+
+        '> <span>'+escape(name(p))+'</span></label><b>'+buyPortion(p,g)+(stocked&&need?'<small class="fr-need">'+tr('Докупити ','Buy ')+buyPortion(p,need)+'</small>':'')+'</b></li>').join('')+'</ul>'+
         '<button class="btn" type="button" data-dp-copy '+(buy.length?'':'disabled')+'>'+tr('Скопіювати, що купити','Copy items to buy')+'</button>':
         '<p class="hint">'+tr('Список з’явиться, коли ви додасте страви.','Add dishes to populate the list.')+'</p>')+
       '<details class="dp-pantry" '+(pantryOpen?'open':'')+'><summary>'+tr('Що є вдома','What I have at home')+' · '+pantry.length+'</summary>'+
@@ -2760,8 +2786,9 @@ const dishPlanner = (() => {
       byId('dpChooseDialog').close();editDay({...day,[mid]:n<0?[...list,row]:[...list.slice(0,n),row,...list.slice(n+1)]});
     });
     function markStock(id,checked){
-      if(!ingredient(id)||!activeMode()||planBlock())return;
-      toggleStock(id,checked);swap=null;rerender();
+      const ids=[].concat(id).filter(ingredient);
+      if(!ids.length||!activeMode()||planBlock())return;
+      for(const x of ids)toggleStock(x,checked);swap=null;rerender();
     }
     const shop=byId('dpShopping');
     shop.addEventListener('submit',e=>{
@@ -2771,7 +2798,9 @@ const dishPlanner = (() => {
     });
     shop.addEventListener('change',e=>{
       if(!e.target.matches('[data-dp-stock]'))return;
-      markStock(e.target.dataset.dpStock,e.target.checked);
+      /* Рядок може поєднувати варений і сирий продукт: позначаємо обидва. */
+      const el=e.target, ids=el.dataset.dpStockIds.split(' ');
+      markStock(el.checked?ids:[...new Set([el.dataset.dpStock,...ids])],el.checked);
       [...shop.querySelectorAll('[data-dp-stock]')].find(x=>x.dataset.dpStock===e.target.dataset.dpStock)?.focus();
     });
     shop.addEventListener('click',async e=>{
@@ -2783,7 +2812,7 @@ const dishPlanner = (() => {
       if(amount){editQuantity(amount);return;}
       const rem=e.target.closest('[data-dp-stock-remove]');
       if(rem){pantryOpen=true;markStock(rem.dataset.dpStockRemove,false);return;}
-      const b=e.target.closest('[data-dp-copy]'), list=purchases();
+      const b=e.target.closest('[data-dp-copy]'), list=toBuy();
       if(!b||!list.length)return;
       try{
         await navigator.clipboard.writeText(list.map(([p,g])=>name(p)+' — '+buyPortion(p,g)).join('\n'));
@@ -2861,9 +2890,9 @@ const dishPlanner = (() => {
         })).join('')+'</tbody></table></section>';
     }).join('');
     byId('printView').innerHTML=heading+note+warn+lines+'<h3>'+tr('Продукти на тиждень','Weekly ingredients')+'</h3><ul>'+
-      shopping().map(([p,g])=>'<li>'+escape(name(p))+' · '+buyPortion(p,g)+'</li>').join('')+'</ul>'+
+      buyRows().map(({p,g})=>'<li>'+escape(name(p))+' · '+buyPortion(p,g)+'</li>').join('')+'</ul>'+
       (draft().pantry.length?'<h3>'+tr('Докупити для плану','To buy for the plan')+'</h3>'+
-        (purchases().length?'<ul>'+purchases().map(([p,g])=>'<li>'+escape(name(p))+' · '+buyPortion(p,g)+'</li>').join('')+'</ul>':
+        (toBuy().length?'<ul>'+toBuy().map(([p,g])=>'<li>'+escape(name(p))+' · '+buyPortion(p,g)+'</li>').join('')+'</ul>':
           '<p>'+tr('Докуповувати нічого не потрібно.','No purchases needed.')+'</p>'):'');
   }
   if(typeof window!=='undefined')window.dishSlotDay=di=>activeMode()?slotDay(di):null;
